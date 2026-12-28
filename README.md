@@ -7,7 +7,7 @@ website. The same person sees the same history in both places.
 |---|---|---|
 | `@fellix/react-native` | React Native and Expo (development builds) | React Native 0.80, iOS 15.1, Android 7 |
 | `FellixChat` (Swift package) | iOS | iOS 15, Xcode 16 |
-| `ai.fellix:chat` | Android | Android 7 (API 24) |
+| `ai.fellix:chat` | Android | Android 7 (API 24), Kotlin 2.1 |
 
 You need the key of a web chat channel (`wc_pk_…`): Settings, Channels, Web chat. The key is public.
 
