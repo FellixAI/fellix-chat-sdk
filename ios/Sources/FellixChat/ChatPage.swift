@@ -24,6 +24,13 @@ enum ChatPage {
             && port(url) == port(host)
     }
 
+    /// The same for a message's sender. WebKit gives its host in small letters, and port 0 for the scheme's own.
+    static func isFrom(_ scheme: String, _ name: String, _ port: Int, _ host: URL) -> Bool {
+        let own = scheme.lowercased() == "http" ? 80 : 443
+        return scheme.lowercased() == host.scheme?.lowercased() && name.lowercased() == host.host?.lowercased()
+            && (port == 0 ? own : port) == Self.port(host)
+    }
+
     static func port(_ url: URL) -> Int { url.port ?? (url.scheme?.lowercased() == "http" ? 80 : 443) }
 
     private static let unopenable: Set<String> = ["javascript", "file", "data", "about", "blob"]

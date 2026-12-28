@@ -403,9 +403,8 @@ extension ChatSession: WKNavigationDelegate, WKUIDelegate {
 extension ChatSession: WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         let origin = message.frameInfo.securityOrigin
-        let port = origin.port == 0 ? ChatPage.port(options.host) : origin.port
-        guard message.frameInfo.isMainFrame, origin.protocol == options.host.scheme, origin.host == options.host.host,
-              port == ChatPage.port(options.host), let text = message.body as? String, let event = ChatEvent(json: text)
+        guard message.frameInfo.isMainFrame, ChatPage.isFrom(origin.protocol, origin.host, origin.port, options.host),
+              let text = message.body as? String, let event = ChatEvent(json: text)
         else { return }
         receive(event)
     }

@@ -11,11 +11,12 @@ final class ChatFlowUITests: XCTestCase {
         app = ProcessInfo.processInfo.environment["FELLIX_APP"].map(XCUIApplication.init(bundleIdentifier:)) ?? XCUIApplication()
     }
 
-    private func launch(host: String? = nil, language: String = "en") throws {
+    private func launch(host: String? = nil, language: String = "en", button: String? = nil) throws {
         let environment = ProcessInfo.processInfo.environment
         guard let key = environment["FELLIX_KEY"] else { throw XCTSkip("FELLIX_KEY names no channel") }
         app.launchEnvironment = ["FELLIX_KEY": key, "FELLIX_HOST": host ?? environment["FELLIX_HOST"] ?? "", "FELLIX_LANGUAGE": language]
         app.launchEnvironment["FELLIX_JWT"] = environment["FELLIX_JWT"]
+        app.launchEnvironment["FELLIX_BUTTON"] = button
         app.launch()
     }
 
@@ -24,6 +25,12 @@ final class ChatFlowUITests: XCTestCase {
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
+    }
+
+    /// A phone asks once before the app may reach a computer on its own network, as a test against a local server does.
+    private func allowLocalNetwork() {
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"]
+        if allow.waitForExistence(timeout: 2) { allow.tap() }
     }
 
     private var box: XCUIElement { app.webViews.textViews.firstMatch }
@@ -121,6 +128,49 @@ final class ChatFlowUITests: XCTestCase {
         app.buttons["Chat"].tap()
         XCTAssertTrue(box.waitForExistence(timeout: 30))
         keep("renewed")
+    }
+
+    /// Needs FELLIX_BUTTON, the key of a chat button of this channel, and FELLIX_BUTTON_MESSAGE, its message. With
+    /// FELLIX_BUTTON_QUESTION it also waits for the button's question.
+    func testAChatButtonSendsItsMessageAndAnUnknownKeySendsNothing() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let key = environment["FELLIX_BUTTON"], let message = environment["FELLIX_BUTTON_MESSAGE"] else {
+            throw XCTSkip("FELLIX_BUTTON names no chat button")
+        }
+        let said = app.webViews.staticTexts.matching(NSPredicate(format: "label == %@", message))
+        func open(_ button: String) {
+            app.buttons[button].tap()
+            allowLocalNetwork()
+            XCTAssertTrue(box.waitForExistence(timeout: 30))
+            sleep(3)
+        }
+        func close() {
+            app.webViews.buttons["Close chat"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["Chat"].wait(for: \.isHittable, toEqual: true, timeout: 5), "the chat did not close")
+        }
+
+        // A sign-out makes a new visitor: the last run's conversation would count here.
+        try launch(button: "no-such-button")
+        app.buttons["Sign out"].tap()
+        open("Press a chat button")
+        keep("unknown-key")
+        XCTAssertEqual(said.count, 0, "an unknown key sent a message")
+        close()
+        app.terminate()
+
+        try launch(button: key)
+        open("Press a chat button")
+        keep("button-sent")
+        XCTAssertEqual(said.count, 1)
+        guard let question = environment["FELLIX_BUTTON_QUESTION"] else { return close() }
+        XCTAssertTrue(app.webViews.staticTexts[question].firstMatch.waitForExistence(timeout: 30))
+        keep("button-asked")
+        close()
+
+        open("Press a chat button")
+        keep("button-again")
+        XCTAssertEqual(said.count, 1, "a second press sent the message again while its question waits")
+        close()
     }
 
     func testAServerThatDoesNotAnswerOffersARetryAndAWayOut() throws {

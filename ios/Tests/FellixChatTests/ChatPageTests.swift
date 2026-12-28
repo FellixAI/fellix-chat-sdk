@@ -59,6 +59,14 @@ final class ChatPageTests: XCTestCase {
         XCTAssertFalse(ChatPage.isSameOrigin(URL(string: "https://widget.fellix.ai:8443/")!, host))
     }
 
+    func testAPageIsKnownWhenTheAppWroteItsHostWithCapitals() {
+        let host = URL(string: "http://Macs-MacBook.local:3103")!
+        XCTAssertTrue(ChatPage.isFrom("http", "macs-macbook.local", 3103, host))
+        XCTAssertFalse(ChatPage.isFrom("http", "other.local", 3103, host))
+        XCTAssertFalse(ChatPage.isFrom("http", "macs-macbook.local", 0, host))
+        XCTAssertTrue(ChatPage.isFrom("https", "widget.fellix.ai", 0, URL(string: "https://widget.fellix.ai")!))
+    }
+
     func testCodeAndLocalFilesOpenNowhere() {
         for link in ["https://acme.com", "mailto:a@acme.com", "tel:+15550100", "acme://order/1"] {
             XCTAssertTrue(ChatPage.opensOutside(URL(string: link)!), link)
