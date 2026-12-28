@@ -1,0 +1,23 @@
+import type { CodegenTypes, TurboModule } from 'react-native'
+import { TurboModuleRegistry } from 'react-native'
+
+export interface Spec extends TurboModule {
+  configure(key: string, options: CodegenTypes.UnsafeObject): Promise<void>
+  login(userJwt: string): Promise<void>
+  logout(): Promise<void>
+  setAttributes(attributes: CodegenTypes.UnsafeObject): Promise<void>
+  track(name: string): Promise<void>
+  setLanguage(language: string | null): Promise<void>
+  setAppearance(appearance: string): Promise<void>
+  present(destination: CodegenTypes.UnsafeObject): Promise<void>
+  dismiss(): Promise<void>
+  setLauncherVisible(visible: boolean): Promise<void>
+  setLauncherBottomPadding(padding: number): Promise<void>
+  unreadCount(): Promise<number>
+  setHandlesLinks(handles: boolean): Promise<void>
+
+  readonly onUnreadCountChange: CodegenTypes.EventEmitter<{ count: number }>
+  readonly onLink: CodegenTypes.EventEmitter<{ url: string }>
+}
+
+export default TurboModuleRegistry.getEnforcing<Spec>('FellixChat')

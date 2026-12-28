@@ -1,0 +1,110 @@
+package ai.fellix.chat.reactnative
+
+import ai.fellix.chat.FellixAppearance
+import ai.fellix.chat.FellixChat
+import ai.fellix.chat.FellixChatException
+import ai.fellix.chat.FellixDestination
+import ai.fellix.chat.FellixLinkHandler
+import ai.fellix.chat.FellixOptions
+import ai.fellix.chat.FellixUnreadListener
+import android.app.Application
+import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReadableMap
+import com.facebook.react.bridge.UiThreadUtil
+
+class FellixChatModule(private val context: ReactApplicationContext) : NativeFellixChatSpec(context) {
+    private val unread = FellixUnreadListener { count ->
+        emitOnUnreadCountChange(Arguments.createMap().apply { putInt("count", count) })
+    }
+    private val links = FellixLinkHandler { uri ->
+        emitOnLink(Arguments.createMap().apply { putString("url", uri.toString()) })
+        true
+    }
+
+    /** The JavaScript side went away, as it does on a reload. The chat itself stays. */
+    override fun invalidate() {
+        UiThreadUtil.runOnUiThread {
+            FellixChat.removeUnreadListener(unread)
+            if (FellixChat.linkHandler === links) FellixChat.linkHandler = null
+        }
+        super.invalidate()
+    }
+
+    override fun configure(key: String, options: ReadableMap, promise: Promise) = run(promise) {
+        val given = options.toHashMap()
+        val fallback = FellixOptions()
+        FellixChat.configure(
+            context.applicationContext as Application,
+            key,
+            FellixOptions(
+                language = given["language"] as? String,
+                appearance = appearance(given["appearance"] as? String),
+                preloads = given["preloads"] as? Boolean ?: true,
+                host = given["host"] as? String ?: fallback.host,
+            ),
+        )
+        FellixChat.addUnreadListener(unread)
+        context.currentActivity?.let(FellixChat::activityResumed)
+    }
+
+    override fun login(userJwt: String, promise: Promise) = run(promise) { FellixChat.login(userJwt) }
+
+    override fun logout(promise: Promise) = run(promise) { FellixChat.logout() }
+
+    override fun setAttributes(attributes: ReadableMap, promise: Promise) =
+        run(promise) { FellixChat.setAttributes(attributes.toHashMap()) }
+
+    override fun track(name: String, promise: Promise) = run(promise) { FellixChat.track(name) }
+
+    override fun setLanguage(language: String?, promise: Promise) = run(promise) { FellixChat.setLanguage(language) }
+
+    override fun setAppearance(appearance: String, promise: Promise) =
+        run(promise) { FellixChat.setAppearance(appearance(appearance)) }
+
+    override fun present(destination: ReadableMap, promise: Promise) = run(promise) {
+        val given = destination.toHashMap()
+        val id = (given["id"] as? Number)?.toLong() ?: 0
+        val place = when (given["view"]) {
+            "help" -> FellixDestination.Help
+            "booking" -> FellixDestination.Booking
+            "conversation" -> FellixDestination.Conversation(id)
+            "article" -> FellixDestination.Article(id)
+            "composer" -> FellixDestination.Composer(given["text"] as? String ?: "")
+            else -> FellixDestination.Chat
+        }
+        FellixChat.present(context.currentActivity ?: context.applicationContext, place)
+    }
+
+    override fun dismiss(promise: Promise) = run(promise) { FellixChat.dismiss() }
+
+    override fun setLauncherVisible(visible: Boolean, promise: Promise) = run(promise) { FellixChat.setLauncherVisible(visible) }
+
+    override fun setLauncherBottomPadding(padding: Double, promise: Promise) =
+        run(promise) { FellixChat.setLauncherBottomPadding(padding.toInt()) }
+
+    override fun unreadCount(promise: Promise) {
+        UiThreadUtil.runOnUiThread { promise.resolve(FellixChat.unreadCount) }
+    }
+
+    override fun setHandlesLinks(handles: Boolean, promise: Promise) =
+        run(promise) { FellixChat.linkHandler = if (handles) links else null }
+
+    private fun appearance(name: String?) = when (name) {
+        "light" -> FellixAppearance.LIGHT
+        "dark" -> FellixAppearance.DARK
+        else -> FellixAppearance.SYSTEM
+    }
+
+    private fun run(promise: Promise, work: () -> Unit) {
+        UiThreadUtil.runOnUiThread {
+            try {
+                work()
+                promise.resolve(null)
+            } catch (error: FellixChatException) {
+                promise.reject(error.code, error.message, error)
+            }
+        }
+    }
+}

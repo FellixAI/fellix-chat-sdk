@@ -1,0 +1,134 @@
+import Native from './NativeFellixChat'
+
+export type FellixAppearance = 'system' | 'light' | 'dark'
+
+/** A plain value the team sees beside the person. */
+export type FellixAttributes = Record<string, string | number | boolean>
+
+export interface FellixOptions {
+  /** The chat's language as a tag ("tr", "pt-BR"). Left out, it follows the app's own language. */
+  language?: string
+  appearance?: FellixAppearance
+  /**
+   * Loads the chat when it is configured, so it opens at once and the unread count is known. Off, it loads on the
+   * first `present`, and the unread count stays 0 until then. On by default.
+   */
+  preloads?: boolean
+  /** Fellix's own address. Changed only to test against another environment. */
+  host?: string
+}
+
+/** The same codes as the iOS and Android packages. */
+export type FellixErrorCode = 'not_configured' | 'invalid_key' | 'no_presenter' | 'invalid_argument' | 'unknown'
+
+export class FellixChatError extends Error {
+  readonly code: FellixErrorCode
+
+  constructor(code: FellixErrorCode, message: string) {
+    super(message)
+    this.name = 'FellixChatError'
+    this.code = code
+  }
+}
+
+export interface FellixSubscription {
+  remove(): void
+}
+
+const CODES: readonly string[] = ['not_configured', 'invalid_key', 'no_presenter']
+
+async function call<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run()
+  } catch (error) {
+    if (error instanceof FellixChatError) throw error
+    const { code, message } = (error ?? {}) as { code?: string; message?: string }
+    throw new FellixChatError(CODES.includes(code ?? '') ? (code as FellixErrorCode) : 'unknown', message ?? 'The chat did not answer.')
+  }
+}
+
+function rowId(value: number | string): number {
+  const id = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value
+  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
+    throw new FellixChatError('invalid_argument', `"${value}" is not a Fellix id.`)
+  }
+  return id
+}
+
+function scalars(attributes: FellixAttributes): FellixAttributes {
+  return Object.fromEntries(
+    Object.entries(attributes).filter(
+      ([, value]) => typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))
+    )
+  )
+}
+
+const linkHandlers = new Set<(url: string) => void>()
+
+/**
+ * The Fellix chat inside your app.
+ *
+ *     await FellixChat.configure('wc_pk_…')
+ *     await FellixChat.login(tokenFromYourServer)
+ *     await FellixChat.present()
+ */
+export const FellixChat = {
+  /** Call once, when the app starts. A second call with the same key changes nothing; another key starts over. */
+  configure: (key: string, options: FellixOptions = {}) => call(() => Native.configure(key, options)),
+
+  /**
+   * Names the person with a token your server signed with the channel's identity secret. Call it on each start of the
+   * app while the person is signed in: the SDK does not keep the token.
+   */
+  login: (userJwt: string) => call(() => Native.login(userJwt)),
+
+  /** The person signed out: their conversation leaves this device, and the next person starts a new one. */
+  logout: () => call(() => Native.logout()),
+
+  /** Adds to what the team sees beside the person. These are the app's claims; what must be trusted goes in the token. */
+  setAttributes: (attributes: FellixAttributes) => call(() => Native.setAttributes(scalars(attributes))),
+
+  /** Records something the person did, for targeting rules and analytics. */
+  track: (name: string) => call(() => Native.track(name)),
+
+  setLanguage: (language: string | null) => call(() => Native.setLanguage(language)),
+  setAppearance: (appearance: FellixAppearance) => call(() => Native.setAppearance(appearance)),
+
+  /** Opens the conversation the person is in, or a new one. */
+  present: () => call(() => Native.present({ view: 'chat' })),
+  presentHelpCenter: () => call(() => Native.present({ view: 'help' })),
+  presentBooking: () => call(() => Native.present({ view: 'booking' })),
+
+  /** Opens the message box with this text in it. The person sends it; the SDK never does. */
+  presentComposer: (text = '') => call(() => Native.present(text.trim() ? { view: 'composer', text } : { view: 'chat' })),
+  presentConversation: (id: number | string) => call(async () => Native.present({ view: 'conversation', id: rowId(id) })),
+  presentArticle: (id: number | string) => call(async () => Native.present({ view: 'article', id: rowId(id) })),
+  dismiss: () => call(() => Native.dismiss()),
+
+  /** Shows or hides a round chat button above every screen. Hidden until this asks for it. */
+  setLauncherVisible: (visible: boolean) => call(() => Native.setLauncherVisible(visible)),
+
+  /** Lifts the launcher off the bottom, for a tab bar. */
+  setLauncherBottomPadding: (padding: number) => call(() => Native.setLauncherBottomPadding(padding)),
+
+  /** Replies the person has not seen. It is live while the app runs and the chat is loaded. */
+  getUnreadCount: () => call(() => Native.unreadCount()),
+
+  onUnreadCountChange: (listener: (count: number) => void): FellixSubscription =>
+    Native.onUnreadCountChange(({ count }) => listener(count)),
+
+  /** While a listener stands here, a link in the chat comes to the app and does not open by itself. */
+  onLink: (listener: (url: string) => void): FellixSubscription => {
+    const subscription = Native.onLink(({ url }) => listener(url))
+    linkHandlers.add(listener)
+    if (linkHandlers.size === 1) void Native.setHandlesLinks(true)
+    return {
+      remove: () => {
+        subscription.remove()
+        if (linkHandlers.delete(listener) && linkHandlers.size === 0) void Native.setHandlesLinks(false)
+      },
+    }
+  },
+}
+
+export default FellixChat

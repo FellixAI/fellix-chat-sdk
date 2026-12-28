@@ -1,13 +1,14 @@
 import XCTest
 
 /// The SDK against a real panel: FELLIX_KEY and FELLIX_HOST name the channel and the server
-/// (`TEST_RUNNER_FELLIX_KEY=… TEST_RUNNER_FELLIX_HOST=http://localhost:3103 xcodebuild test …`).
+/// (`TEST_RUNNER_FELLIX_KEY=… TEST_RUNNER_FELLIX_HOST=http://localhost:3103 xcodebuild test …`). With
+/// TEST_RUNNER_FELLIX_APP=ai.fellix.chat.rnexample the same flows drive the React Native example, already installed.
 final class ChatFlowUITests: XCTestCase {
     private var app: XCUIApplication!
 
     override func setUpWithError() throws {
         continueAfterFailure = false
-        app = XCUIApplication()
+        app = ProcessInfo.processInfo.environment["FELLIX_APP"].map(XCUIApplication.init(bundleIdentifier:)) ?? XCUIApplication()
     }
 
     private func launch(host: String? = nil, language: String = "en") throws {
@@ -67,6 +68,49 @@ final class ChatFlowUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["problem"].exists)
         launcher.tap()
         XCTAssertTrue(app.webViews.buttons["Close chat"].firstMatch.waitForExistence(timeout: 30))
+    }
+
+    /// Needs FELLIX_JWT, signed for this channel.
+    func testAPersonsConversationLeavesWithThem() throws {
+        guard ProcessInfo.processInfo.environment["FELLIX_JWT"] != nil else { throw XCTSkip("FELLIX_JWT names nobody") }
+        try launch()
+        let text = "Signed in \(Int(Date().timeIntervalSince1970))"
+        app.buttons["Sign in"].tap()
+        app.buttons["Send attributes"].tap()
+        app.buttons["Chat"].tap()
+        XCTAssertTrue(box.waitForExistence(timeout: 30))
+        box.tap()
+        box.typeText(text)
+        app.webViews.buttons["Send"].firstMatch.tap()
+        XCTAssertTrue(app.webViews.staticTexts[text].waitForExistence(timeout: 15))
+        keep("signed-in")
+        app.webViews.buttons["Close chat"].firstMatch.tap()
+
+        app.buttons["Sign out"].tap()
+        app.buttons["Chat"].tap()
+        XCTAssertTrue(box.waitForExistence(timeout: 30))
+        sleep(3)
+        XCTAssertFalse(app.webViews.staticTexts[text].exists)
+        keep("signed-out")
+        app.webViews.buttons["Close chat"].firstMatch.tap()
+
+        app.buttons["Sign in"].tap()
+        app.buttons["Chat"].tap()
+        XCTAssertTrue(app.webViews.staticTexts[text].waitForExistence(timeout: 30))
+        keep("signed-in-again")
+    }
+
+    func testTheReactNativeCallsAnswer() throws {
+        guard ProcessInfo.processInfo.environment["FELLIX_APP"] != nil else { throw XCTSkip("for the React Native example") }
+        try launch()
+        XCTAssertTrue(app.staticTexts["Ready"].waitForExistence(timeout: 30))
+        app.buttons["Wrong id"].tap()
+        XCTAssertTrue(app.staticTexts["Wrong id: invalid_argument"].waitForExistence(timeout: 5))
+        app.buttons["Send attributes"].tap()
+        XCTAssertTrue(app.staticTexts["Send attributes: done"].waitForExistence(timeout: 5))
+        app.buttons["Intercom compose"].tap()
+        XCTAssertTrue(box.waitForExistence(timeout: 30))
+        XCTAssertEqual(box.value as? String, "From the old name")
     }
 
     func testAServerThatDoesNotAnswerOffersARetryAndAWayOut() throws {

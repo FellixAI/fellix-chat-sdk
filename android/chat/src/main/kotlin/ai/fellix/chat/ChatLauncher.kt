@@ -108,25 +108,25 @@ internal class ChatLauncher(private val application: Application, private val on
             textSize = 12f
             gravity = Gravity.CENTER
             minWidth = px(20)
+            setPadding(px(5), 0, px(5), 0)
             elevation = px(7).toFloat()
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         val holder = FrameLayout(activity).apply {
-            clipChildren = false
+            // Room for the shadow, which the app's own content would cut at the edge of this view.
+            clipToPadding = false
+            setPadding(px(12), px(12), px(12), px(16))
             addView(button, FrameLayout.LayoutParams(px(56), px(56), Gravity.BOTTOM or Gravity.START))
             addView(count, FrameLayout.LayoutParams(WRAP_CONTENT, px(20), Gravity.TOP or Gravity.END))
         }
-        content.addView(holder, FrameLayout.LayoutParams(px(60), px(60), Gravity.BOTTOM or Gravity.END).apply {
-            marginEnd = px(12)
-            bottomMargin = px(16 + bottomPadding)
-        })
+        content.addView(holder, FrameLayout.LayoutParams(px(84), px(88), Gravity.BOTTOM or Gravity.END).apply { bottomMargin = px(bottomPadding) })
         ViewCompat.setOnApplyWindowInsetsListener(holder) { view, insets ->
             // Nothing to add when the app's own content already stands clear of the system bars.
             val place = IntArray(2).also(content::getLocationInWindow)
             val clear = activity.window.decorView.height - place[1] - content.height
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val params = view.layoutParams as FrameLayout.LayoutParams
-            params.bottomMargin = px(16 + bottomPadding) + (bars.bottom - clear).coerceAtLeast(0)
+            params.bottomMargin = px(bottomPadding) + (bars.bottom - clear).coerceAtLeast(0)
             view.layoutParams = params
             insets
         }
@@ -142,6 +142,5 @@ internal class ChatLauncher(private val application: Application, private val on
         button?.contentDescription = if (badge == 0) label else "$label, $badge"
         count?.visibility = if (badge == 0) View.GONE else View.VISIBLE
         count?.text = if (badge > 99) "99+" else badge.toString()
-        count?.setPadding(12, 0, 12, 0)
-    }
+            }
 }

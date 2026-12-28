@@ -1,0 +1,50 @@
+import React, { useEffect, useState } from 'react'
+import { Button, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { FellixChat } from '@fellix/react-native'
+import Intercom from '@fellix/react-native/intercom'
+import { HOST, JWT, KEY } from './settings'
+
+const ready = FellixChat.configure(KEY, HOST ? { host: HOST } : {})
+
+export default function App() {
+  const [unread, setUnread] = useState(0)
+  const [launcher, setLauncher] = useState(false)
+  const [said, setSaid] = useState('Starting')
+
+  useEffect(() => {
+    const subscription = FellixChat.onUnreadCountChange(setUnread)
+    ready.then(() => setSaid('Ready')).catch((error) => setSaid(error.code))
+    return () => subscription.remove()
+  }, [])
+
+  const run = (title: string, work: () => Promise<unknown>) => (
+    <View style={styles.row}>
+      <Button title={title} onPress={() => work().then(() => setSaid(`${title}: done`)).catch((error) => setSaid(`${title}: ${error.code}`))} />
+    </View>
+  )
+
+  return (
+    <ScrollView contentContainerStyle={styles.page}>
+      <Text>{said}</Text>
+      <Text>Unread: {unread}</Text>
+      {run('Chat', () => FellixChat.present())}
+      {run('Help centre', () => FellixChat.presentHelpCenter())}
+      {run('Book', () => FellixChat.presentBooking())}
+      {run('Write a message', () => FellixChat.presentComposer('My card does not scan'))}
+      {run('Wrong id', () => FellixChat.presentArticle('abc'))}
+      {run('Sign in', () => FellixChat.login(JWT))}
+      {run('Sign out', () => FellixChat.logout())}
+      {run('Send attributes', () => FellixChat.setAttributes({ plan: 'pro', seats: 3, trial: false }))}
+      {run('Intercom compose', () => Intercom.presentMessageComposer('From the old name'))}
+      {run('Launcher', () => {
+        setLauncher(!launcher)
+        return FellixChat.setLauncherVisible(!launcher)
+      })}
+    </ScrollView>
+  )
+}
+
+const styles = StyleSheet.create({
+  page: { paddingTop: 72, paddingBottom: 96, paddingHorizontal: 16, backgroundColor: 'white' },
+  row: { marginTop: 8 },
+})

@@ -11,3 +11,9 @@ local.properties
 .idea/
 lib/
 *.tgz
+react-native/ios/core/
+react-native/android/core/
+react-native/android/consumer-rules.pro
+!examples/react-native/ios/FellixRN.xcodeproj
+Pods/
+.cxx/

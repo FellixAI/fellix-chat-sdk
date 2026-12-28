@@ -1,0 +1,114 @@
+# Fellix chat for mobile apps
+
+The Fellix chat inside your own iOS and Android app: conversation, help centre, booking, forms and files, as on your
+website. The same person sees the same history in both places.
+
+| Package | For | Needs |
+|---|---|---|
+| `@fellix/react-native` | React Native and Expo (development builds) | React Native 0.80, iOS 15.1, Android 7 |
+| `FellixChat` (Swift package) | iOS | iOS 15, Xcode 16 |
+| `ai.fellix:chat` | Android | Android 7 (API 24) |
+
+You need the key of a web chat channel (`wc_pk_…`): Settings, Channels, Web chat. The key is public.
+
+If the channel has a list of allowed sites, add `widget.fellix.ai` to it. Without that the chat in the app does not open.
+
+## React Native
+
+```sh
+npm install @fellix/react-native
+cd ios && pod install
+```
+
+```ts
+import { FellixChat } from '@fellix/react-native'
+
+await FellixChat.configure('wc_pk_…')      // once, when the app starts
+await FellixChat.login(tokenFromYourServer) // on each start while the person is signed in
+await FellixChat.present()                  // your help button
+```
+
+Expo: add the plugin and make a new development build. Expo Go cannot load native packages.
+
+```json
+{ "plugins": [["@fellix/react-native", { "cameraPermission": "Take a photo to send in the chat." }]] }
+```
+
+Without Expo, add the camera words to `Info.plist` yourself (see iOS below).
+
+An app that uses `@intercom/intercom-react-native` can keep its calls: [docs/moving-from-intercom.md](docs/moving-from-intercom.md).
+
+## iOS
+
+Add this repository as a Swift package and link `FellixChat`.
+
+```swift
+import FellixChat
+
+try FellixChat.configure(key: "wc_pk_…")
+try FellixChat.login(userJwt: tokenFromYourServer)
+try FellixChat.present()
+```
+
+**Add `NSCameraUsageDescription` to `Info.plist`.** The person can attach a photo, and iOS ends an app that opens the
+camera without these words.
+
+## Android
+
+```kotlin
+dependencies { implementation("ai.fellix:chat:1.0.0") }
+```
+
+```kotlin
+FellixChat.configure(application, "wc_pk_…") // in Application.onCreate
+FellixChat.login(tokenFromYourServer)
+FellixChat.present(activity)
+```
+
+Call it on the main thread. The package adds the internet permission and no other.
+
+## What it does
+
+| React Native | iOS | Android |
+|---|---|---|
+| `configure(key, options)` | `configure(key:options:)` | `configure(application, key, options)` |
+| `login(userJwt)` / `logout()` | `login(userJwt:)` / `logout()` | `login(userJwt)` / `logout()` |
+| `setAttributes({ plan: 'pro' })` | `setAttributes(["plan": "pro"])` | `setAttributes(mapOf("plan" to "pro"))` |
+| `track('order_placed')` | `track("order_placed")` | `track("order_placed")` |
+| `present()` | `present()` | `present(context)` |
+| `presentHelpCenter()` | `present(.help)` | `present(context, FellixDestination.Help)` |
+| `presentBooking()` | `present(.booking)` | `present(context, FellixDestination.Booking)` |
+| `presentComposer(text)` | `present(.composer(text:))` | `present(context, FellixDestination.Composer(text))` |
+| `presentConversation(id)` | `present(.conversation(id:))` | `present(context, FellixDestination.Conversation(id))` |
+| `presentArticle(id)` | `present(.article(id:))` | `present(context, FellixDestination.Article(id))` |
+| `dismiss()` | `dismiss()` | `dismiss()` |
+| `getUnreadCount()`, `onUnreadCountChange` | `unreadCount`, `unreadCountDidChange` | `unreadCount`, `addUnreadListener` |
+| `onLink` | `onLink` | `linkHandler` |
+| `setLauncherVisible`, `setLauncherBottomPadding` | the same | the same |
+| `setLanguage`, `setAppearance` | the same | the same |
+
+- `presentComposer` puts text in the message box. The person sends it; the package never does.
+- The unread count is live while the app runs. This version sends no push notifications.
+- Error codes: `not_configured`, `invalid_key`, `no_presenter` (iOS), `wrong_thread` (Android), `invalid_argument` (React
+  Native).
+
+## Who the person is
+
+Your server signs a token with the channel's identity secret (HS256). Never put the secret in the app.
+
+```js
+jwt.sign({ sub: user.id, email: user.email, name: user.name }, process.env.FELLIX_IDENTITY_SECRET, { expiresIn: '12h' })
+```
+
+- `sub` and `exp` are required. Use the same `sub` as on your website, so the person keeps one history.
+- The package keeps no token. Call `login` on each start.
+- Call `logout` when the person signs out. Their conversation leaves the device.
+- `setAttributes` is what the app claims. What you must be able to trust goes in the token.
+
+## In this repository
+
+- `ios/`, `android/`, `react-native/`: the packages. The npm package carries a copy of the first two
+  (`npm run vendor`).
+- `examples/`: one app for each, with UI tests.
+- `docs/app-bridge.md`: what the packages and the chat page say to each other.
+- `scripts/sync-strings`: takes the few native words from the widget's 17 languages.
