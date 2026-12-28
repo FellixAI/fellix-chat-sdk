@@ -2293,7 +2293,7 @@ SPEC CHECKSUMS:
   DoubleConversion: 501a575c40c0b50c89685762dd3e415e6bb26fb0
   fast_float: 7c925d1cebf8328d4018d061f49377e9f887e3b4
   FBLazyVector: e64a34cec007e2e5867ee26ec5297ed91d060dda
-  FellixReactNative: 6e28d6525fae25a2c2307e18a147d4a09b1c578a
+  FellixReactNative: 5ec05217664c7a08d33b93fbecbc24a84e1de283
   fmt: ba0886e864ebb21d14c98b2e12e164b8002f5b93
   glog: 3cf7cb46f743c4bc758ae3e6d9c15bd1b4cfd6d4
   hermes-engine: 319297c29f3f1ae72ab9c015de2a23b212be4cc2

@@ -57,4 +57,20 @@ describe('FellixChat', () => {
     second.remove()
     expect(native.setHandlesLinks.mock.calls).toEqual([[true], [false]])
   })
+
+  it('answers each question for a token, also when the app cannot', async () => {
+    const settle = () => new Promise((resolve) => setImmediate(resolve))
+    await FellixChat.setUserJwtProvider(async () => 'fresh')
+    emit('jwt', { id: 'a' })
+    await settle()
+    await FellixChat.setUserJwtProvider(() => { throw new Error('offline') })
+    emit('jwt', { id: 'b' })
+    await settle()
+    await FellixChat.setUserJwtProvider(null)
+    emit('jwt', { id: 'c' })
+    await settle()
+
+    expect(native.answerUserJwt.mock.calls).toEqual([['a', 'fresh'], ['b', null]])
+    expect(native.setProvidesUserJwt.mock.calls).toEqual([[true], [true], [false]])
+  })
 })

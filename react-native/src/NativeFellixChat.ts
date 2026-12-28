@@ -15,8 +15,11 @@ export interface Spec extends TurboModule {
   setLauncherBottomPadding(padding: number): Promise<void>
   unreadCount(): Promise<number>
   setHandlesLinks(handles: boolean): Promise<void>
+  setProvidesUserJwt(provides: boolean): Promise<void>
+  answerUserJwt(id: string, userJwt: string | null): Promise<void>
 
   readonly onUnreadCountChange: CodegenTypes.EventEmitter<{ count: number }>
+  readonly onUserJwtNeeded: CodegenTypes.EventEmitter<{ id: string }>
   readonly onLink: CodegenTypes.EventEmitter<{ url: string }>
 }
 

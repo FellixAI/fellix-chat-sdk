@@ -5,10 +5,14 @@ import UIKit
 @objc(RNFellixChatAdapter)
 public final class RNFellixChatAdapter: NSObject {
     private let onLink: (String) -> Void
+    private let onUserJwtNeeded: (String) -> Void
     private var observer: NSObjectProtocol?
+    private var questions: [String: CheckedContinuation<String?, Never>] = [:]
 
-    @objc public init(onUnread: @escaping (Int) -> Void, onLink: @escaping (String) -> Void) {
+    @objc public init(onUnread: @escaping (Int) -> Void, onLink: @escaping (String) -> Void,
+                      onUserJwtNeeded: @escaping (String) -> Void) {
         self.onLink = onLink
+        self.onUserJwtNeeded = onUserJwtNeeded
         super.init()
         observer = NotificationCenter.default.addObserver(forName: FellixChat.unreadCountDidChange, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { onUnread(FellixChat.unreadCount) }
@@ -22,6 +26,28 @@ public final class RNFellixChatAdapter: NSObject {
         observer.map(NotificationCenter.default.removeObserver)
         observer = nil
         FellixChat.onLink = nil
+        try? FellixChat.setUserJwtProvider(nil)
+        for id in questions.keys { answerUserJwt(id, userJwt: nil) }
+    }
+
+    @objc public func setProvidesUserJwt(_ provides: Bool) throws {
+        let provider: @MainActor () async -> String? = { [weak self] in
+            guard let self else { return nil }
+            return await self.ask()
+        }
+        try coded { try FellixChat.setUserJwtProvider(provides ? provider : nil) }
+    }
+
+    @objc public func answerUserJwt(_ id: String, userJwt: String?) {
+        questions.removeValue(forKey: id)?.resume(returning: userJwt)
+    }
+
+    private func ask() async -> String? {
+        await withCheckedContinuation { answer in
+            let id = UUID().uuidString
+            questions[id] = answer
+            onUserJwtNeeded(id)
+        }
     }
 
     @objc public func configure(_ key: String, options: [String: Any]) throws {

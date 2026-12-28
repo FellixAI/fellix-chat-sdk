@@ -17,12 +17,19 @@
 
 4. Call `setUserJwt` before `loginUserWithUserAttributes`, as with Intercom's Messenger Security.
 
+5. Change the unread listener. Remove the `NativeEventEmitter` and Intercom's `startEventListeners`:
+
+   ```ts
+   const subscription = Intercom.addEventListener(IntercomEvents.IntercomUnreadCountDidChange, ({ count }) => …)
+   subscription.remove()
+   ```
+
 ## Each call
 
 | Intercom | Here |
 |---|---|
 | `initialize`, `present`, `presentMessageComposer`, `hideIntercom`, `logout` | The same |
-| `setUserJwt`, `setUserJwtProvider`, `removeUserJwtProvider` | The same. The provider is asked at sign-in |
+| `setUserJwt`, `setUserJwtProvider`, `removeUserJwtProvider` | The same. The provider is asked at sign-in, and when the chat has to be opened again after the token ran out |
 | `loginUserWithUserAttributes`, `updateUser` | The token names the person. The attributes are kept beside them |
 | `loginUnidentifiedUser` | The person stays anonymous, which is how a Fellix chat starts |
 | `isUserLoggedIn` | True after a login call since the app started |
@@ -30,7 +37,7 @@
 | `presentSpace` | `helpCenter` opens the help centre. The others open the chat |
 | `presentContent` | An article or a conversation, by its **Fellix** id. Collections open the help centre |
 | `getUnreadConversationCount` | Unread replies, not unread conversations |
-| `addEventListener(IntercomUnreadCountDidChange)` | The same |
+| `new NativeEventEmitter(NativeModules.IntercomEventEmitter)` | **Change this one.** That native module is gone. See below |
 | `setLauncherVisibility`, `setBottomPadding`, `setThemeMode` | The same |
 
 These answer `false` and do nothing. In development each says so once in the console: `setUserHash` (use a token),

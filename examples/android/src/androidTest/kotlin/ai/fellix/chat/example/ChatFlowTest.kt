@@ -1,6 +1,5 @@
 package ai.fellix.chat.example
 
-import android.content.Intent
 import android.graphics.Rect
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -10,8 +9,10 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import java.io.File
+import java.util.regex.Pattern
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -24,17 +25,20 @@ class ChatFlowTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(instrumentation)
     private val box: BySelector = By.clazz("android.widget.EditText")
+    /** `-e fellix.app ai.fellix.chat.rnexample` drives the React Native example instead. */
+    private val other: String? = InstrumentationRegistry.getArguments().getString("fellix.app")
     private val close: BySelector = By.text("Close chat")
 
     @Before
     fun open() {
         assumeTrue("fellix.key names no channel", BuildConfig.FELLIX_KEY.isNotEmpty())
-        val context = instrumentation.targetContext
-        context.startActivity(
-            Intent(context, ExampleActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
-        )
-        find(By.text("Chat"))
+        val screen = other?.let { "$it/.MainActivity" } ?: "${instrumentation.targetContext.packageName}/.ExampleActivity"
+        device.executeShellCommand("am start -W -f 0x10008000 -n $screen")
+        find(button("Chat"), 40)
     }
+
+    /** React Native writes a button in capitals. */
+    private fun button(title: String): BySelector = By.text(Pattern.compile(Pattern.quote(title), Pattern.CASE_INSENSITIVE))
 
     private fun find(selector: BySelector, seconds: Long = 10): UiObject2 {
         val found = device.wait(Until.findObject(selector), seconds * 1000)
@@ -51,7 +55,7 @@ class ChatFlowTest {
     @Test
     fun aWrittenMessageWaitsInTheBoxAndThePersonSendsIt() {
         val text = "My card does not scan"
-        find(By.text("Write a message")).click()
+        find(button("Write a message")).click()
         assertEquals(text, find(box, 40).text)
         keep("composer")
 
@@ -67,28 +71,67 @@ class ChatFlowTest {
 
         // The first press may only put the keyboard away.
         device.pressBack()
-        if (device.wait(Until.findObject(By.text("Write a message")), 2000) == null) device.pressBack()
-        find(By.text("Write a message"))
+        if (device.wait(Until.findObject(button("Write a message")), 2000) == null) device.pressBack()
+        find(button("Write a message"))
     }
 
     @Test
     fun theHelpCentreOpensAndItsCloseButtonLeaves() {
-        find(By.text("Help centre")).click()
+        find(button("Help centre")).click()
         find(close, 40)
         keep("help")
         find(close).click()
-        find(By.text("Help centre"))
+        find(button("Help centre"))
     }
 
     @Test
     fun theLauncherOpensTheChat() {
-        find(By.text("Launcher")).click()
+        find(button("Launcher")).click()
         val launcher = find(By.desc("Chat with us"))
         keep("launcher")
         launcher.click()
         find(close, 40)
         device.pressBack()
-        find(By.text("Launcher")).click()
+        find(button("Launcher")).click()
         assertTrue(device.wait(Until.gone(By.desc("Chat with us")), 3000))
+    }
+
+    /** Needs `-Pfellix.jwt`, signed for this channel. */
+    @Test
+    fun aPersonsConversationLeavesWithThem() {
+        assumeTrue("fellix.jwt names nobody", BuildConfig.FELLIX_JWT.isNotEmpty())
+        val text = "Signed in ${System.currentTimeMillis() / 1000}"
+        find(button("Sign in")).click()
+        find(button("Chat")).click()
+        find(box, 40).text = text
+        find(By.text("Send")).click()
+        find(By.text(text).clazz("android.widget.TextView"), 15)
+        find(close).click()
+
+        find(button("Sign out")).click()
+        find(button("Chat")).click()
+        find(box, 40)
+        Thread.sleep(3000)
+        assertNull(device.findObject(By.text(text)))
+        keep("signed-out")
+        find(close).click()
+
+        find(button("Sign in")).click()
+        find(button("Chat")).click()
+        find(By.text(text), 40)
+        keep("signed-in-again")
+    }
+
+    @Test
+    fun theReactNativeCallsAnswer() {
+        assumeTrue("for the React Native example", other != null)
+        find(By.text("Ready"), 30)
+        find(button("Wrong id")).click()
+        find(By.text("Wrong id: invalid_argument"))
+        find(button("Send attributes")).click()
+        find(By.text("Send attributes: done"))
+        find(button("Intercom compose")).click()
+        assertEquals("From the old name", find(box, 40).text)
+        keep("intercom")
     }
 }

@@ -28,7 +28,8 @@ RCT_EXPORT_MODULE(FellixChat)
     if (module->_adapter == nil) {
       module->_adapter = [[RNFellixChatAdapter alloc]
           initOnUnread:^(NSInteger count) { [weakSelf emitOnUnreadCountChange:@{@"count" : @(count)}]; }
-          onLink:^(NSString *url) { [weakSelf emitOnLink:@{@"url" : url}]; }];
+          onLink:^(NSString *url) { [weakSelf emitOnLink:@{@"url" : url}]; }
+          onUserJwtNeeded:^(NSString *id) { [weakSelf emitOnUserJwtNeeded:@{@"id" : id}]; }];
     }
     NSError *error = nil;
     work(module->_adapter, &error);
@@ -119,6 +120,18 @@ RCT_EXPORT_MODULE(FellixChat)
 - (void)setHandlesLinks:(BOOL)handles resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
 {
   [self run:^(RNFellixChatAdapter *adapter, NSError **error) { [adapter setHandlesLinks:handles]; } resolve:resolve reject:reject];
+}
+
+- (void)setProvidesUserJwt:(BOOL)provides resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  [self run:^(RNFellixChatAdapter *adapter, NSError **error) { [adapter setProvidesUserJwt:provides error:error]; }
+      resolve:resolve
+       reject:reject];
+}
+
+- (void)answerUserJwt:(NSString *)id userJwt:(NSString *)userJwt resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  [self run:^(RNFellixChatAdapter *adapter, NSError **error) { [adapter answerUserJwt:id userJwt:userJwt]; } resolve:resolve reject:reject];
 }
 
 @end

@@ -125,4 +125,49 @@ final class FellixChatTests: XCTestCase {
         ChatSession(key: "wc_pk_1", options: FellixOptions(preloads: false), defaults: defaults).receive(.loaded)
         XCTAssertFalse(defaults.bool(forKey: "ai.fellix.chat.reset.wc_pk_1"))
     }
+
+    private func token(_ claims: [String: Any]) throws -> String {
+        let text = try JSONSerialization.data(withJSONObject: claims).base64EncodedString()
+        return "h.\(text.replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")).s"
+    }
+
+    func testATokenSaysWhoAndUntilWhen() throws {
+        let now = Date(timeIntervalSince1970: 1000)
+        XCTAssertEqual(ChatToken(try token(["sub": "Ayşe ğ?>", "exp": 2000])).subject, "Ayşe ğ?>")
+        XCTAssertEqual(ChatToken(try token(["sub": 42])).subject, "42")
+        XCTAssertFalse(ChatToken(try token(["exp": 2000])).isExpired(at: now))
+        XCTAssertTrue(ChatToken(try token(["exp": 1050])).isExpired(at: now))
+        XCTAssertFalse(ChatToken(try token(["sub": "a"])).isExpired(at: now))
+        for bad in ["", "a", "a.b.c", "a.%%.c"] { XCTAssertNil(ChatToken(bad).subject); XCTAssertFalse(ChatToken(bad).isExpired(at: now)) }
+    }
+
+    @MainActor
+    func testATokenThatRanOutIsAskedForAgainWhenThePageLoads() async throws {
+        let session = ChatSession(key: "wc_pk_1", options: FellixOptions(preloads: false))
+        let old = try token(["sub": "ada", "exp": 1]), new = try token(["sub": "ada", "exp": 4_000_000_000])
+        var asked = 0
+        session.jwtProvider = { asked += 1; return new }
+        session.login(jwt: old)
+        session.receive(.loaded)
+        for _ in 0 ..< 100 where session.jwt == old { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertEqual(session.jwt, new)
+        session.receive(.loaded)
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(asked, 1, "a token that still holds is not asked for")
+    }
+
+    @MainActor
+    func testASignOutWinsOverATokenStillOnItsWay() async throws {
+        let session = ChatSession(key: "wc_pk_1", options: FellixOptions(preloads: false))
+        let old = try token(["sub": "ada", "exp": 1])
+        var answer: CheckedContinuation<String?, Never>?
+        session.jwtProvider = { await withCheckedContinuation { answer = $0 } }
+        session.login(jwt: old)
+        session.receive(.loaded)
+        for _ in 0 ..< 100 where answer == nil { try await Task.sleep(nanoseconds: 10_000_000) }
+        session.logout()
+        answer?.resume(returning: old)
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertNil(session.jwt)
+    }
 }

@@ -30,6 +30,14 @@ describe('the Intercom names', () => {
     expect(native.login).toHaveBeenCalledWith('fresh')
   })
 
+  it('falls back to the token it was given when the provider has none', async () => {
+    await Intercom.setUserJwt('signed')
+    await Intercom.setUserJwtProvider(async () => null)
+    await Intercom.loginUserWithUserAttributes({ userId: 'u1' })
+    expect(native.login).toHaveBeenCalledWith('signed')
+    expect(native.setProvidesUserJwt).toHaveBeenCalledWith(true)
+  })
+
   it('stays anonymous without a token, and says why', async () => {
     await Intercom.loginUserWithUserAttributes({ userId: 'u1' })
     expect(native.login).not.toHaveBeenCalled()

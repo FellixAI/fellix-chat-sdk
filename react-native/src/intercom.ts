@@ -48,6 +48,10 @@ export enum ProactiveContentType {
 
 export const IntercomEvents = {
   IntercomUnreadCountDidChange: 'IntercomUnreadCountDidChange',
+  IntercomWindowDidHide: 'IntercomWindowDidHide',
+  IntercomWindowDidShow: 'IntercomWindowDidShow',
+  IntercomHelpCenterWindowDidShow: 'IntercomHelpCenterWindowDidShow',
+  IntercomHelpCenterWindowDidHide: 'IntercomHelpCenterWindowDidHide',
 } as const
 
 export interface Content {
@@ -110,7 +114,7 @@ let provider: (() => Promise<string | null>) | null = null
 let known = false
 
 async function identify(given: UserAttributes): Promise<boolean> {
-  const token = provider ? await provider() : jwt
+  const token = (await provider?.()) ?? jwt
   if (token) await FellixChat.login(token)
   else await missing('loginUserWithUserAttributes without setUserJwt', 'only a signed token names a person, so the chat stays anonymous.')
   await FellixChat.setAttributes(attributesFrom(given))
@@ -139,11 +143,11 @@ const Intercom = {
   },
   setUserJwtProvider: async (next: () => Promise<string | null>) => {
     provider = next
-    return true
+    return done(FellixChat.setUserJwtProvider(next))
   },
   removeUserJwtProvider: async () => {
     provider = null
-    return true
+    return done(FellixChat.setUserJwtProvider(null))
   },
   setUserHash: (_hash: string) => missing('setUserHash', 'Fellix names people with a signed token. Send one with setUserJwt.'),
   updateUser: async (given: UserAttributes) => {
@@ -172,6 +176,7 @@ const Intercom = {
   hideIntercom: () => done(FellixChat.dismiss()),
 
   getUnreadConversationCount: () => FellixChat.getUnreadCount(),
+  /** Not a name of Intercom's: it stands in for `new NativeEventEmitter(NativeModules.IntercomEventEmitter)`. */
   addEventListener: (event: string, listener: (event: { count: number }) => void): FellixSubscription => {
     if (event !== IntercomEvents.IntercomUnreadCountDidChange) {
       void missing(`addEventListener(${event})`, 'only the unread count is told.')

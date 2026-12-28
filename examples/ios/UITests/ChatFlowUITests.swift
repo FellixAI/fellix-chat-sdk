@@ -50,12 +50,13 @@ final class ChatFlowUITests: XCTestCase {
     func testTheHelpCentreOpensAndTheChatIsWarmTheSecondTime() throws {
         try launch()
         app.buttons["Help centre"].tap()
-        XCTAssertTrue(app.webViews.buttons["Close chat"].firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.webViews.buttons["Schedule"].firstMatch.waitForExistence(timeout: 30))
         keep("help")
         app.webViews.buttons["Close chat"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Chat"].waitForExistence(timeout: 5))
-        app.buttons["Chat"].tap()
-        XCTAssertTrue(app.webViews.buttons["Close chat"].firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Write a message"].waitForExistence(timeout: 5))
+        app.buttons["Write a message"].tap()
+        XCTAssertTrue(box.waitForExistence(timeout: 5))
+        XCTAssertEqual(box.value as? String, "My card does not scan")
     }
 
     func testTheLauncherOpensTheChatAndLeavesTheAppBelowUsable() throws {

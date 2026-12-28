@@ -7,12 +7,15 @@ import ai.fellix.chat.FellixDestination
 import ai.fellix.chat.FellixLinkHandler
 import ai.fellix.chat.FellixOptions
 import ai.fellix.chat.FellixUnreadListener
+import ai.fellix.chat.FellixUserJwtCallback
+import ai.fellix.chat.FellixUserJwtProvider
 import android.app.Application
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.UiThreadUtil
+import java.util.UUID
 
 class FellixChatModule(private val context: ReactApplicationContext) : NativeFellixChatSpec(context) {
     private val unread = FellixUnreadListener { count ->
@@ -23,11 +26,25 @@ class FellixChatModule(private val context: ReactApplicationContext) : NativeFel
         true
     }
 
+    private val questions = HashMap<String, FellixUserJwtCallback>()
+    private val jwts = FellixUserJwtProvider { callback ->
+        val id = UUID.randomUUID().toString()
+        questions[id] = callback
+        emitOnUserJwtNeeded(Arguments.createMap().apply { putString("id", id) })
+    }
+
     /** The JavaScript side went away, as it does on a reload. The chat itself stays. */
     override fun invalidate() {
         UiThreadUtil.runOnUiThread {
             FellixChat.removeUnreadListener(unread)
             if (FellixChat.linkHandler === links) FellixChat.linkHandler = null
+            questions.values.forEach { it.onUserJwt(null) }
+            questions.clear()
+            try {
+                FellixChat.setUserJwtProvider(null)
+            } catch (_: FellixChatException) {
+                // It was never configured, so nothing asks.
+            }
         }
         super.invalidate()
     }
@@ -91,6 +108,12 @@ class FellixChatModule(private val context: ReactApplicationContext) : NativeFel
     override fun setHandlesLinks(handles: Boolean, promise: Promise) =
         run(promise) { FellixChat.linkHandler = if (handles) links else null }
 
+    override fun setProvidesUserJwt(provides: Boolean, promise: Promise) =
+        run(promise) { FellixChat.setUserJwtProvider(if (provides) jwts else null) }
+
+    override fun answerUserJwt(id: String, userJwt: String?, promise: Promise) =
+        run(promise) { questions.remove(id)?.onUserJwt(userJwt) }
+
     private fun appearance(name: String?) = when (name) {
         "light" -> FellixAppearance.LIGHT
         "dark" -> FellixAppearance.DARK
@@ -104,6 +127,8 @@ class FellixChatModule(private val context: ReactApplicationContext) : NativeFel
                 promise.resolve(null)
             } catch (error: FellixChatException) {
                 promise.reject(error.code, error.message, error)
+            } catch (error: RuntimeException) {
+                promise.reject("unknown", error.message, error)
             }
         }
     }

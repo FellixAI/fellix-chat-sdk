@@ -38,7 +38,7 @@ constructor(
     public val language: String? = null,
     public val appearance: FellixAppearance = FellixAppearance.SYSTEM,
     /**
-     * Loads the chat when it is configured, so it opens at once and the unread count is known. Off, it loads on the
+     * Loads the chat soon after the app's first screen, so it opens at once and the unread count is known. Off, it loads on the
      * first [FellixChat.present], and the unread count stays 0 until then.
      */
     public val preloads: Boolean = true,
@@ -51,6 +51,15 @@ public class FellixChatException internal constructor(public val code: String, m
 
 public fun interface FellixUnreadListener {
     public fun onUnreadCountChanged(count: Int)
+}
+
+public fun interface FellixUserJwtCallback {
+    /** Null when there is no token. From any thread. */
+    public fun onUserJwt(userJwt: String?)
+}
+
+public fun interface FellixUserJwtProvider {
+    public fun provideUserJwt(callback: FellixUserJwtCallback)
 }
 
 public fun interface FellixLinkHandler {
@@ -89,7 +98,7 @@ public object FellixChat {
         if (!ChatPage.isKey(trimmed)) throw FellixChatException("invalid_key", "The Fellix channel key is not valid.")
         if (session?.key == trimmed) return
         session?.end()
-        session = ChatSession(application, trimmed, options, ::tell).also { if (options.preloads) it.load() }
+        session = ChatSession(application, trimmed, options, ::tell).also { it.preload() }
     }
 
     /**
@@ -97,6 +106,15 @@ public object FellixChat {
      * app while the person is signed in: the SDK does not keep the token.
      */
     @JvmStatic public fun login(userJwt: String): Unit = configured().login(userJwt)
+
+    /**
+     * Asked for a new token when the chat has to be opened again and the one from [login] has run out, as in an app that
+     * stays open for days. It is not asked at the first sign-in.
+     */
+    @JvmStatic
+    public fun setUserJwtProvider(provider: FellixUserJwtProvider?) {
+        configured().jwtProvider = provider
+    }
 
     /** The person signed out: their conversation leaves this device, and the next person starts a new one. */
     @JvmStatic public fun logout(): Unit = configured().logout()

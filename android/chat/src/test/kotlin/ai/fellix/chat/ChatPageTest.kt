@@ -1,6 +1,9 @@
 package ai.fellix.chat
 
 import android.net.Uri
+import android.os.Looper
+import android.util.Base64
+import androidx.test.core.app.ApplicationProvider
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,6 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -89,5 +93,45 @@ class ChatPageTest {
     fun aKeyThatIsNoKeyIsRefused() {
         assertTrue(ChatPage.isKey("wc_pk_AZaz09-_"))
         for (key in listOf("", "a b", "k&x=1", "ключ")) assertFalse(key, ChatPage.isKey(key))
+    }
+
+    private fun token(claims: String) =
+        "h." + Base64.encodeToString(claims.toByteArray(), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP) + ".s"
+
+    @Test
+    fun aTokenSaysWhoAndUntilWhen() {
+        assertEquals("Ayşe ğ?>", ChatToken(token("""{"sub":"Ayşe ğ?>","exp":2000}""")).subject)
+        assertEquals("42", ChatToken(token("""{"sub":42}""")).subject)
+        assertFalse(ChatToken(token("""{"exp":2000}""")).isExpired(1_000_000))
+        assertTrue(ChatToken(token("""{"exp":1050}""")).isExpired(1_000_000))
+        assertFalse(ChatToken(token("""{"sub":"a"}""")).isExpired(1_000_000))
+        for (bad in listOf("", "a", "a.b.c", "a.%%.c")) {
+            assertNull(bad, ChatToken(bad).subject)
+            assertFalse(bad, ChatToken(bad).isExpired())
+        }
+    }
+
+    @Test
+    fun aTokenThatRanOutIsAskedForAgainAndASignOutWinsOverTheAnswer() {
+        val session = ChatSession(ApplicationProvider.getApplicationContext(), "wc_pk_1", FellixOptions(preloads = false)) {}
+        val answers = mutableListOf<FellixUserJwtCallback>()
+        session.jwtProvider = FellixUserJwtProvider { answers += it }
+        session.login(token("""{"sub":"ada","exp":1}"""))
+        session.receive(ChatEvent.Loaded)
+        assertEquals(1, answers.size)
+
+        val fresh = token("""{"sub":"ada","exp":4000000000}""")
+        answers.single().onUserJwt(fresh)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(fresh, session.jwt)
+        session.receive(ChatEvent.Loaded)
+        assertEquals("a token that still holds is not asked for", 1, answers.size)
+
+        session.login(token("""{"sub":"ada","exp":2}"""))
+        session.receive(ChatEvent.Loaded)
+        session.logout()
+        answers.last().onUserJwt(fresh)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNull(session.jwt)
     }
 }

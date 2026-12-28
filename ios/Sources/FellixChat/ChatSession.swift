@@ -12,7 +12,15 @@ final class ChatSession: NSObject {
     let key: String
     private let options: FellixOptions
     private let defaults: UserDefaults
-    private var jwt: String?
+    /// The app has this long to answer with a new token; then the chat opens with the one it has.
+    static let renewalDeadline: TimeInterval = 10
+
+    var jwtProvider: (@MainActor () async -> String?)?
+    private(set) var jwt: String?
+    /// Moves on with each sign-in and sign-out, so a token asked for one person is never given to the next.
+    private var signIns = 0
+    private var pages = 0
+    private var renewal: Task<Void, Never>?
     private var attributes: [String: FellixAttribute] = [:]
     private var moments: [(id: String, name: String)] = []
     private var language: String?
@@ -52,12 +60,16 @@ final class ChatSession: NSObject {
 
     func login(jwt: String) {
         guard self.jwt != jwt else { return }
+        // What the app said about one person is not true of the next.
+        if let last = self.jwt, ChatToken(last).subject != ChatToken(jwt).subject { attributes = [:] }
         self.jwt = jwt
+        signIns += 1
         send(.identify(jwt))
     }
 
     func logout() {
         jwt = nil
+        signIns += 1
         attributes = [:]
         moments = []
         pendingDestination = nil
@@ -97,8 +109,11 @@ final class ChatSession: NSObject {
     // MARK: The screen
 
     func present(_ destination: FellixDestination, from given: UIViewController?) throws {
-        if screen != nil {
+        if let screen {
             land(on: destination)
+            // Asked for again while it closes: it comes back when it has gone.
+            if screen.isBeingDismissed { returnsTo = given }
+            reopens = screen.isBeingDismissed
             return
         }
         guard let presenter = given ?? Self.topScreen() else { throw FellixChatError.noPresenter }
@@ -112,12 +127,25 @@ final class ChatSession: NSObject {
         presenter.present(screen, animated: true)
     }
 
-    func dismiss(animated: Bool) { screen?.dismiss(animated: animated) }
+    private var reopens = false
+    private weak var returnsTo: UIViewController?
+
+    /// From the presenter: asked of the screen itself, a share sheet above it would close and the chat stay.
+    func dismiss(animated: Bool) {
+        reopens = false
+        screen?.presentingViewController?.dismiss(animated: animated)
+    }
 
     func screenClosed() {
         screen = nil
         send(.visibility(false))
         launcher?.isCovered = false
+        guard reopens else { return }
+        reopens = false
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            try? self.present(.chat, from: self.returnsTo)
+        }
     }
 
     private func land(on destination: FellixDestination) {
@@ -182,6 +210,7 @@ final class ChatSession: NSObject {
     func end() {
         dismiss(animated: false)
         deadline?.cancel()
+        renewal?.cancel()
         launcher?.remove()
         launcher = nil
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: ChatPage.handlerName)
@@ -212,14 +241,12 @@ final class ChatSession: NSObject {
     func receive(_ event: ChatEvent) {
         switch event {
         case .loaded:
-            let destination = pendingDestination
-            pendingDestination = nil
-            run(.boot(jwt: jwt, attributes: attributes, language: tag, scheme: scheme, open: isPresented,
-                      destination: destination, reset: owesReset))
-            pageBooted = true
-            owesReset = false
-            for moment in moments { run(.track(id: moment.id, name: moment.name)) }
+            pageBooted = false
+            pages += 1
+            guard let jwt, let jwtProvider, ChatToken(jwt).isExpired() else { return boot() }
+            renew(with: jwtProvider)
         case .ready:
+            guard loading == .loading else { return }
             deadline?.cancel()
             loading = .ready
         case let .unread(count): unread = count
@@ -227,6 +254,37 @@ final class ChatSession: NSObject {
         case let .tracked(id): moments.removeAll { $0.id == id }
         case let .file(name, text): screen?.share(name: name, text: text)
         }
+    }
+
+    private func boot() {
+        guard loading != .failed else { return }
+        let destination = pendingDestination
+        pendingDestination = nil
+        run(.boot(jwt: jwt, attributes: attributes, language: tag, scheme: scheme, open: isPresented,
+                  destination: destination, reset: owesReset))
+        pageBooted = true
+        owesReset = false
+        for moment in moments { run(.track(id: moment.id, name: moment.name)) }
+    }
+
+    /// The page came back after the token ran out, as it does when iOS ended its process in a long-running app.
+    private func renew(with provider: @escaping @MainActor () async -> String?) {
+        let asked = signIns
+        let page = pages
+        var answered = false
+        let finish: @MainActor (String?) -> Void = { [weak self] next in
+            guard let self, !answered, page == self.pages else { return }
+            answered = true
+            self.renewal?.cancel()
+            if let next, asked == self.signIns { self.jwt = next }
+            self.boot()
+        }
+        renewal?.cancel()
+        renewal = Task {
+            try? await Task.sleep(nanoseconds: UInt64(Self.renewalDeadline * 1_000_000_000))
+            if !Task.isCancelled { finish(nil) }
+        }
+        Task { finish(await provider()) }
     }
 
     private func send(_ command: ChatCommand) {
@@ -295,7 +353,10 @@ extension ChatSession: WKNavigationDelegate, WKUIDelegate {
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { return decisionHandler(.cancel) }
         if ChatPage.isSameOrigin(url, options.host), action.targetFrame != nil { return decisionHandler(.allow) }
-        if url.absoluteString == "about:blank", action.targetFrame?.isMainFrame == false { return decisionHandler(.allow) }
+        // A frame inside the page, such as a video in a help article. Only the page itself can speak to the app.
+        if action.targetFrame?.isMainFrame == false, ["https", "http", "about"].contains(url.scheme?.lowercased() ?? "") {
+            return decisionHandler(.allow)
+        }
         decisionHandler(.cancel)
         openOutside(url)
     }

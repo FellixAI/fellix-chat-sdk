@@ -71,7 +71,9 @@ internal class ChatActivity : ComponentActivity() {
     override fun attachBaseContext(base: Context) {
         val tag = FellixChat.session?.tag
         if (tag == null) return super.attachBaseContext(base)
-        val configuration = Configuration(base.resources.configuration)
+        // The language only: a full copy would hold the look and the text size as they are now.
+        val configuration = Configuration()
+        configuration.fontScale = 0f
         configuration.setLocale(Locale.forLanguageTag(tag))
         super.attachBaseContext(base.createConfigurationContext(configuration))
     }
@@ -96,8 +98,8 @@ internal class ChatActivity : ComponentActivity() {
             session.setInsets(ChatInsets(css(bars.top), css(bars.right), css(bars.bottom), css(bars.left)))
             WindowInsetsCompat.CONSUMED
         }
-        paint()
         session.screenOpened(this)
+        paint()
         attach()
         show(session.loading)
     }
@@ -105,12 +107,12 @@ internal class ChatActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         visible = true
-        session?.screenShown(true)
+        session?.screenShown(this, true)
     }
 
     override fun onStop() {
         visible = false
-        session?.screenShown(false)
+        session?.screenShown(this, false)
         super.onStop()
     }
 
@@ -125,6 +127,7 @@ internal class ChatActivity : ComponentActivity() {
     override fun onConfigurationChanged(configuration: Configuration) {
         super.onConfigurationChanged(configuration)
         paint()
+        session?.sendContext()
     }
 
     fun attach() {
@@ -151,11 +154,7 @@ internal class ChatActivity : ComponentActivity() {
     }
 
     fun paint() {
-        val dark = when (session?.appearance) {
-            FellixAppearance.LIGHT -> false
-            FellixAppearance.DARK -> true
-            else -> resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        }
+        val dark = session?.isDark == true
         val ground = if (dark) Color.rgb(23, 23, 23) else Color.WHITE
         val ink = if (dark) Color.WHITE else Color.rgb(23, 23, 23)
         window.setBackgroundDrawable(ColorDrawable(ground))
@@ -172,8 +171,11 @@ internal class ChatActivity : ComponentActivity() {
     fun chooseFile(callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
         choosing?.onReceiveValue(null)
         choosing = callback
-        val pick = params.createIntent().apply {
+        // `createIntent` asks for the first of the accepted types only.
+        val accepted = params.acceptTypes.orEmpty().filter { it.contains('/') }
+        val pick = Intent(Intent.ACTION_GET_CONTENT).setType("*/*").apply {
             addCategory(Intent.CATEGORY_OPENABLE)
+            if (accepted.isNotEmpty()) putExtra(Intent.EXTRA_MIME_TYPES, accepted.toTypedArray())
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
         }
         val ask = Intent.createChooser(pick, null)

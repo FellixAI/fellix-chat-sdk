@@ -20,8 +20,12 @@ import java.lang.ref.WeakReference
 import kotlin.math.roundToInt
 
 /** The round chat button on the app's activities, with the unread count on it. */
-internal class ChatLauncher(private val application: Application, private val onTap: (Activity) -> Unit) :
-    Application.ActivityLifecycleCallbacks {
+internal class ChatLauncher(
+    private val application: Application,
+    private val label: () -> String,
+    private val onFront: () -> Unit,
+    private val onTap: (Activity) -> Unit,
+) : Application.ActivityLifecycleCallbacks {
     private var visible = false
     private var bottomPadding = 0
     private var badge = 0
@@ -57,6 +61,7 @@ internal class ChatLauncher(private val application: Application, private val on
     }
 
     override fun onActivityResumed(activity: Activity) {
+        onFront()
         if (current.get() === activity && holder != null) return
         current = WeakReference(activity)
         detach()
@@ -137,9 +142,9 @@ internal class ChatLauncher(private val application: Application, private val on
         holder.post { ViewCompat.requestApplyInsets(holder) }
     }
 
-    private fun describe() {
-        val label = application.getString(R.string.fellix_chat_launcher)
-        button?.contentDescription = if (badge == 0) label else "$label, $badge"
+    fun describe() {
+        val words = label()
+        button?.contentDescription = if (badge == 0) words else "$words, $badge"
         count?.visibility = if (badge == 0) View.GONE else View.VISIBLE
         count?.text = if (badge > 99) "99+" else badge.toString()
             }

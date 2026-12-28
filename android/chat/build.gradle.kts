@@ -24,7 +24,15 @@ android {
     publishing { singleVariant("release") { withSourcesJar() } }
 }
 
-kotlin { explicitApi() }
+kotlin {
+    explicitApi()
+    // An app can use the library with an older Kotlin than the one that builds it.
+    coreLibrariesVersion = "2.1.21"
+    compilerOptions {
+        languageVersion = org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_1
+        apiVersion = org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_1
+    }
+}
 
 dependencies {
     implementation("androidx.activity:activity:1.10.1")

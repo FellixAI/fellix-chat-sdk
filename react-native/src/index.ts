@@ -10,7 +10,7 @@ export interface FellixOptions {
   language?: string
   appearance?: FellixAppearance
   /**
-   * Loads the chat when it is configured, so it opens at once and the unread count is known. Off, it loads on the
+   * Loads the chat soon after the app starts, so it opens at once and the unread count is known. Off, it loads on the
    * first `present`, and the unread count stays 0 until then. On by default.
    */
   preloads?: boolean
@@ -63,6 +63,8 @@ function scalars(attributes: FellixAttributes): FellixAttributes {
   )
 }
 
+let jwtSubscription: FellixSubscription | null = null
+
 const linkHandlers = new Set<(url: string) => void>()
 
 /**
@@ -81,6 +83,21 @@ export const FellixChat = {
    * app while the person is signed in: the SDK does not keep the token.
    */
   login: (userJwt: string) => call(() => Native.login(userJwt)),
+
+  /**
+   * Asked for a new token when the chat has to be opened again and the one from `login` has run out, as in an app that
+   * stays open for days. Answer null when there is none. It is not asked at the first sign-in. Call it after `configure`.
+   */
+  setUserJwtProvider: (provider: (() => Promise<string | null>) | null) => {
+    jwtSubscription?.remove()
+    jwtSubscription = provider
+      ? Native.onUserJwtNeeded(({ id }) => {
+          const answer = (userJwt: string | null) => Native.answerUserJwt(id, userJwt).catch(() => {})
+          Promise.resolve().then(provider).then(answer, () => answer(null))
+        })
+      : null
+    return call(() => Native.setProvidesUserJwt(provider !== null))
+  },
 
   /** The person signed out: their conversation leaves this device, and the next person starts a new one. */
   logout: () => call(() => Native.logout()),
