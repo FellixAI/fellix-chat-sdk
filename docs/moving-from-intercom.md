@@ -29,7 +29,7 @@
 | Intercom | Here |
 |---|---|
 | `initialize`, `present`, `presentMessageComposer`, `hideIntercom`, `logout` | The same |
-| `setUserJwt`, `setUserJwtProvider`, `removeUserJwtProvider` | The same. The provider is asked at sign-in, and when the chat has to be opened again after the token ran out |
+| `setUserJwt`, `setUserJwtProvider`, `removeUserJwtProvider` | The same. The provider is asked at sign-in, and again when Fellix refuses the token, as it does once it ran out |
 | `loginUserWithUserAttributes`, `updateUser` | The token names the person. The attributes are kept beside them |
 | `loginUnidentifiedUser` | The person stays anonymous, which is how a Fellix chat starts |
 | `isUserLoggedIn` | True after a login call since the app started |

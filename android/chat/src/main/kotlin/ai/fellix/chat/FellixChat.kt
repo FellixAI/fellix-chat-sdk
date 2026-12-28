@@ -108,8 +108,8 @@ public object FellixChat {
     @JvmStatic public fun login(userJwt: String): Unit = configured().login(userJwt)
 
     /**
-     * Asked for a new token when the chat has to be opened again and the one from [login] has run out, as in an app that
-     * stays open for days. It is not asked at the first sign-in.
+     * Asked for a new token when Fellix refuses the one from [login], as it does once it ran out in an app that stays open
+     * for days. Answer null when there is none.
      */
     @JvmStatic
     public fun setUserJwtProvider(provider: FellixUserJwtProvider?) {

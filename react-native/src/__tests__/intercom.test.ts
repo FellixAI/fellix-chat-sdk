@@ -38,6 +38,18 @@ describe('the Intercom names', () => {
     expect(native.setProvidesUserJwt).toHaveBeenCalledWith(true)
   })
 
+  it('lets a sign-out win over a sign-in that still waits for its token', async () => {
+    let answer: (token: string) => void = () => {}
+    await Intercom.setUserJwtProvider(() => new Promise((resolve) => { answer = resolve }))
+    const signingIn = Intercom.loginUserWithUserAttributes({ userId: 'u1', email: 'a@b.test' })
+    await Intercom.logout()
+    answer('signed')
+    expect(await signingIn).toBe(false)
+    expect(native.login).not.toHaveBeenCalled()
+    expect(native.setAttributes).not.toHaveBeenCalled()
+    expect(await Intercom.isUserLoggedIn()).toBe(false)
+  })
+
   it('stays anonymous without a token, and says why', async () => {
     await Intercom.loginUserWithUserAttributes({ userId: 'u1' })
     expect(native.login).not.toHaveBeenCalled()

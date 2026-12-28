@@ -15,10 +15,4 @@ internal class ChatToken(jwt: String) {
     }
 
     val subject: String? = claims?.opt("sub")?.toString()
-
-    /** Also in the last minute: the chat has to be opened with it yet. */
-    fun isExpired(nowMs: Long = System.currentTimeMillis()): Boolean {
-        val expiry = claims?.optLong("exp", 0) ?: 0
-        return expiry > 0 && expiry < nowMs / 1000 + 60
-    }
 }

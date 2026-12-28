@@ -131,43 +131,62 @@ final class FellixChatTests: XCTestCase {
         return "h.\(text.replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")).s"
     }
 
-    func testATokenSaysWhoAndUntilWhen() throws {
-        let now = Date(timeIntervalSince1970: 1000)
+    func testATokenSaysWho() throws {
         XCTAssertEqual(ChatToken(try token(["sub": "Ayşe ğ?>", "exp": 2000])).subject, "Ayşe ğ?>")
         XCTAssertEqual(ChatToken(try token(["sub": 42])).subject, "42")
-        XCTAssertFalse(ChatToken(try token(["exp": 2000])).isExpired(at: now))
-        XCTAssertTrue(ChatToken(try token(["exp": 1050])).isExpired(at: now))
-        XCTAssertFalse(ChatToken(try token(["sub": "a"])).isExpired(at: now))
-        for bad in ["", "a", "a.b.c", "a.%%.c"] { XCTAssertNil(ChatToken(bad).subject); XCTAssertFalse(ChatToken(bad).isExpired(at: now)) }
+        for bad in ["", "a", "a.b.c", "a.%%.c"] { XCTAssertNil(ChatToken(bad).subject) }
     }
 
     @MainActor
-    func testATokenThatRanOutIsAskedForAgainWhenThePageLoads() async throws {
+    private func signedIn(_ jwt: String, _ provider: (@MainActor () async -> String?)?) -> (ChatSession, () -> [ChatCommand]) {
         let session = ChatSession(key: "wc_pk_1", options: FellixOptions(preloads: false))
-        let old = try token(["sub": "ada", "exp": 1]), new = try token(["sub": "ada", "exp": 4_000_000_000])
-        var asked = 0
-        session.jwtProvider = { asked += 1; return new }
-        session.login(jwt: old)
+        var sent: [ChatCommand] = []
+        session.onCommand = { sent.append($0) }
+        session.jwtProvider = provider
+        session.login(jwt: jwt)
         session.receive(.loaded)
-        for _ in 0 ..< 100 where session.jwt == old { try await Task.sleep(nanoseconds: 10_000_000) }
+        sent = []
+        return (session, { sent })
+    }
+
+    @MainActor
+    private func until(_ holds: () -> Bool) async throws {
+        for _ in 0 ..< 200 where !holds() { try await Task.sleep(nanoseconds: 10_000_000) }
+    }
+
+    @MainActor
+    func testARefusedTokenIsAnsweredWithANewOne() async throws {
+        let old = try token(["sub": "ada", "exp": 1]), new = try token(["sub": "ada", "exp": 2])
+        let (session, sent) = signedIn(old) { new }
+        session.receive(.tokenNeeded)
+        try await until { !sent().isEmpty }
+        XCTAssertEqual(sent().map(ChatPage.script), [ChatPage.script(.identify(new))])
         XCTAssertEqual(session.jwt, new)
-        session.receive(.loaded)
-        try await Task.sleep(nanoseconds: 50_000_000)
-        XCTAssertEqual(asked, 1, "a token that still holds is not asked for")
+    }
+
+    @MainActor
+    func testThePageIsAnsweredAlsoWhenThereIsNoOtherToken() async throws {
+        let old = try token(["sub": "ada"])
+        let (session, sent) = signedIn(old, nil)
+        session.receive(.tokenNeeded)
+        XCTAssertEqual(sent().map(ChatPage.script), [ChatPage.script(.identify(old))])
+
+        let (other, said) = signedIn(old) { nil }
+        other.receive(.tokenNeeded)
+        try await until { !said().isEmpty }
+        XCTAssertEqual(said().map(ChatPage.script), [ChatPage.script(.identify(old))])
     }
 
     @MainActor
     func testASignOutWinsOverATokenStillOnItsWay() async throws {
-        let session = ChatSession(key: "wc_pk_1", options: FellixOptions(preloads: false))
-        let old = try token(["sub": "ada", "exp": 1])
         var answer: CheckedContinuation<String?, Never>?
-        session.jwtProvider = { await withCheckedContinuation { answer = $0 } }
-        session.login(jwt: old)
-        session.receive(.loaded)
-        for _ in 0 ..< 100 where answer == nil { try await Task.sleep(nanoseconds: 10_000_000) }
+        let (session, sent) = signedIn(try token(["sub": "ada"])) { await withCheckedContinuation { answer = $0 } }
+        session.receive(.tokenNeeded)
+        try await until { answer != nil }
         session.logout()
-        answer?.resume(returning: old)
+        answer?.resume(returning: try token(["sub": "ada", "exp": 2]))
         try await Task.sleep(nanoseconds: 50_000_000)
         XCTAssertNil(session.jwt)
+        XCTAssertEqual(sent().map(ChatPage.script), [ChatPage.script(.logout)])
     }
 }

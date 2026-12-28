@@ -85,8 +85,8 @@ export const FellixChat = {
   login: (userJwt: string) => call(() => Native.login(userJwt)),
 
   /**
-   * Asked for a new token when the chat has to be opened again and the one from `login` has run out, as in an app that
-   * stays open for days. Answer null when there is none. It is not asked at the first sign-in. Call it after `configure`.
+   * Asked for a new token when Fellix refuses the one from `login`, as it does once it ran out in an app that stays open
+   * for days. Answer null when there is none. Call it after `configure`.
    */
   setUserJwtProvider: (provider: (() => Promise<string | null>) | null) => {
     jwtSubscription?.remove()

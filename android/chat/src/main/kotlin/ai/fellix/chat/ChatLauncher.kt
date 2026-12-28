@@ -23,7 +23,7 @@ import kotlin.math.roundToInt
 internal class ChatLauncher(
     private val application: Application,
     private val label: () -> String,
-    private val onFront: () -> Unit,
+    private val onFront: (Activity) -> Unit,
     private val onTap: (Activity) -> Unit,
 ) : Application.ActivityLifecycleCallbacks {
     private var visible = false
@@ -61,7 +61,7 @@ internal class ChatLauncher(
     }
 
     override fun onActivityResumed(activity: Activity) {
-        onFront()
+        onFront(activity)
         if (current.get() === activity && holder != null) return
         current = WeakReference(activity)
         detach()

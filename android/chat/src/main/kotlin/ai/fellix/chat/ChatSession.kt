@@ -52,16 +52,19 @@ internal class ChatSession(
 
     /** Moves on with each sign-in and sign-out, so a token asked for one person is never given to the next. */
     private var signIns = 0
-    private var pages = 0
     private val attributes = LinkedHashMap<String, Any?>()
     private val moments = ArrayDeque<Moment>()
     private var language: String? = options.language
+
+    /** What the app's own screens have set apart from the phone, as AppCompat does. The chat's screen is not one of those. */
+    private var appNight: Int? = null
+    private var appLocale: Locale? = null
     private var pageBooted = false
     private var pendingDestination: FellixDestination? = null
     private var insets = ChatInsets()
     private var screen: ChatActivity? = null
 
-    val launcher = ChatLauncher(application, { words.getString(R.string.fellix_chat_launcher) }, ::preload) { present(it, FellixDestination.Chat) }
+    val launcher = ChatLauncher(application, { words.getString(R.string.fellix_chat_launcher) }, ::appShown) { present(it, FellixDestination.Chat) }
     var appearance: FellixAppearance = options.appearance
         private set
     var webView: WebView? = null
@@ -85,11 +88,37 @@ internal class ChatSession(
 
     fun login(token: String) {
         if (jwt == token) return
-        // What the app said about one person is not true of the next.
-        if (jwt?.let { ChatToken(it).subject != ChatToken(token).subject } == true) attributes.clear()
-        jwt = token
         signIns++
+        take(token)
         send(ChatCommand.identify(token))
+    }
+
+    private fun take(next: String) {
+        // What the app said about one person, and what it had the chat hold for them, is not the next one's.
+        if (jwt?.let { ChatToken(it).subject != ChatToken(next).subject } == true) {
+            attributes.clear()
+            moments.clear()
+            pendingDestination = null
+        }
+        jwt = next
+    }
+
+    /**
+     * The server refused the token, as it does once it ran out. The page waits for an answer, also when there is no other
+     * token. One that comes late still signs the person in.
+     */
+    private fun renewToken() {
+        val refused = jwt ?: return
+        val provider = jwtProvider ?: return send(ChatCommand.identify(refused))
+        val asked = signIns
+        provider.provideUserJwt { next ->
+            main.post {
+                if (asked == signIns) {
+                    next?.let(::take)
+                    send(ChatCommand.identify(next ?: refused))
+                }
+            }
+        }
     }
 
     fun logout() {
@@ -132,7 +161,28 @@ internal class ChatSession(
 
     // The screen
 
+    private fun appShown(activity: Activity) {
+        follow(activity)
+        preload()
+    }
+
+    private fun follow(activity: Activity) {
+        if (activity is ChatActivity) return
+        val phone = application.resources.configuration
+        val app = activity.resources.configuration
+        val night = night(app).takeIf { it != night(phone) }
+        val locale = app.locales[0].takeIf { it != phone.locales[0] }
+        if (night == appNight && locale == appLocale) return
+        appNight = night
+        appLocale = locale
+        sendContext()
+        launcher.describe()
+    }
+
+    private fun night(configuration: Configuration) = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+
     fun present(context: Context, destination: FellixDestination) {
+        (context as? Activity)?.let(::follow)
         land(destination)
         load()
         // The screen that is closing takes a while to go; a new one opens over it.
@@ -219,6 +269,9 @@ internal class ChatSession(
     /** Stops this session for good: another key takes its place. */
     fun end() {
         dismiss()
+        jwtProvider = null
+        jwt = null
+        signIns++
         main.removeCallbacks(giveUp)
         main.removeCallbacks(loadEarly)
         launcher.remove()
@@ -266,12 +319,8 @@ internal class ChatSession(
 
     fun receive(event: ChatEvent) {
         when (event) {
-            ChatEvent.Loaded -> {
-                pageBooted = false
-                pages++
-                val provider = jwtProvider
-                if (provider != null && jwt?.let { ChatToken(it).isExpired() } == true) renew(provider) else boot()
-            }
+            ChatEvent.Loaded -> boot()
+            ChatEvent.TokenNeeded -> renewToken()
             ChatEvent.Ready -> {
                 if (loading != Loading.LOADING) return
                 main.removeCallbacks(giveUp)
@@ -294,27 +343,15 @@ internal class ChatSession(
         for (moment in moments) run(ChatCommand.track(moment.id, moment.name))
     }
 
-    /** The page came back after the token ran out, as it does when Android ended its process in a long-running app. */
-    private fun renew(provider: FellixUserJwtProvider) {
-        val asked = signIns
-        val page = pages
-        var answered = false
-        val finish = { next: String? ->
-            if (!answered && page == pages) {
-                answered = true
-                if (next != null && asked == signIns) jwt = next
-                boot()
-            }
-        }
-        main.postDelayed({ finish(null) }, RENEWAL_DEADLINE_MS)
-        provider.provideUserJwt { next -> main.post { finish(next) } }
-    }
-
     private fun send(command: JSONObject) {
         if (pageBooted) run(command)
     }
 
+    /** For the tests: what the page is told. */
+    var onCommand: ((JSONObject) -> Unit)? = null
+
     private fun run(command: JSONObject) {
+        onCommand?.invoke(command)
         webView?.evaluateJavascript(ChatPage.script(command), null)
     }
 
@@ -325,7 +362,8 @@ internal class ChatSession(
         set(value) = preferences.edit().apply { if (value) putBoolean("reset.$key", true) else remove("reset.$key") }.apply()
 
     /** The app's own language, which the app may have set apart from the phone's. */
-    val tag: String get() = language ?: (screen ?: application).resources.configuration.locales[0].toLanguageTag()
+    val tag: String
+        get() = language ?: (appLocale ?: (screen ?: application).resources.configuration.locales[0]).toLanguageTag()
 
     private val words: Context
         get() = application.createConfigurationContext(Configuration().apply {
@@ -338,8 +376,8 @@ internal class ChatSession(
         get() = when (appearance) {
             FellixAppearance.LIGHT -> false
             FellixAppearance.DARK -> true
-            FellixAppearance.SYSTEM -> (screen ?: application).resources.configuration.uiMode and
-                Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+            FellixAppearance.SYSTEM ->
+                (appNight ?: night((screen ?: application).resources.configuration)) == Configuration.UI_MODE_NIGHT_YES
         }
 
     private val scheme: String get() = if (isDark) "dark" else "light"
@@ -414,8 +452,5 @@ internal class ChatSession(
         const val LOAD_DEADLINE_MS = 20_000L
         const val PRELOAD_DELAY_MS = 1_500L
         const val MOMENTS_KEPT = 50
-
-        /** The app has this long to answer with a new token; then the chat opens with the one it has. */
-        const val RENEWAL_DEADLINE_MS = 10_000L
     }
 }

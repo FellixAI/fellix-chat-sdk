@@ -33,7 +33,7 @@ final class ChatFlowUITests: XCTestCase {
         app.buttons["Write a message"].tap()
         XCTAssertTrue(box.waitForExistence(timeout: 30))
         keep("composer")
-        XCTAssertEqual(box.value as? String, "My card does not scan")
+        XCTAssertTrue(box.wait(for: \.stringValue, toEqual: "My card does not scan", timeout: 5))
 
         box.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
@@ -56,7 +56,7 @@ final class ChatFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Write a message"].waitForExistence(timeout: 5))
         app.buttons["Write a message"].tap()
         XCTAssertTrue(box.waitForExistence(timeout: 5))
-        XCTAssertEqual(box.value as? String, "My card does not scan")
+        XCTAssertTrue(box.wait(for: \.stringValue, toEqual: "My card does not scan", timeout: 5))
     }
 
     func testTheLauncherOpensTheChatAndLeavesTheAppBelowUsable() throws {
@@ -111,7 +111,16 @@ final class ChatFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Send attributes: done"].waitForExistence(timeout: 5))
         app.buttons["Intercom compose"].tap()
         XCTAssertTrue(box.waitForExistence(timeout: 30))
-        XCTAssertEqual(box.value as? String, "From the old name")
+        XCTAssertTrue(box.wait(for: \.stringValue, toEqual: "From the old name", timeout: 5))
+    }
+
+    func testAnAppWithANewerTokenIsAskedForIt() throws {
+        guard ProcessInfo.processInfo.environment["FELLIX_JWT"] != nil else { throw XCTSkip("FELLIX_JWT names nobody") }
+        try launch()
+        app.buttons["Sign in with a refused token"].tap()
+        app.buttons["Chat"].tap()
+        XCTAssertTrue(box.waitForExistence(timeout: 30))
+        keep("renewed")
     }
 
     func testAServerThatDoesNotAnswerOffersARetryAndAWayOut() throws {
@@ -124,4 +133,8 @@ final class ChatFlowUITests: XCTestCase {
         app.buttons["fellix.chat.close"].tap()
         XCTAssertTrue(app.buttons["Chat"].waitForExistence(timeout: 5))
     }
+}
+
+private extension XCUIElement {
+    var stringValue: String? { value as? String }
 }

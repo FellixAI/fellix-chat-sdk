@@ -99,39 +99,48 @@ class ChatPageTest {
         "h." + Base64.encodeToString(claims.toByteArray(), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP) + ".s"
 
     @Test
-    fun aTokenSaysWhoAndUntilWhen() {
+    fun aTokenSaysWho() {
         assertEquals("Ayşe ğ?>", ChatToken(token("""{"sub":"Ayşe ğ?>","exp":2000}""")).subject)
         assertEquals("42", ChatToken(token("""{"sub":42}""")).subject)
-        assertFalse(ChatToken(token("""{"exp":2000}""")).isExpired(1_000_000))
-        assertTrue(ChatToken(token("""{"exp":1050}""")).isExpired(1_000_000))
-        assertFalse(ChatToken(token("""{"sub":"a"}""")).isExpired(1_000_000))
-        for (bad in listOf("", "a", "a.b.c", "a.%%.c")) {
-            assertNull(bad, ChatToken(bad).subject)
-            assertFalse(bad, ChatToken(bad).isExpired())
+        for (bad in listOf("", "a", "a.b.c", "a.%%.c")) assertNull(bad, ChatToken(bad).subject)
+    }
+
+    private val sent = mutableListOf<JSONObject>()
+
+    private fun signedIn(jwt: String, provider: FellixUserJwtProvider?): ChatSession {
+        val session = ChatSession(ApplicationProvider.getApplicationContext(), "wc_pk_1", FellixOptions(preloads = false)) {}
+        session.onCommand = { sent += it }
+        session.jwtProvider = provider
+        session.login(jwt)
+        session.receive(ChatEvent.Loaded)
+        sent.clear()
+        return session
+    }
+
+    private fun said() = sent.map { it.getString("type") to it.optString("jwt") }
+
+    @Test
+    fun aRefusedTokenIsAnsweredAlsoWhenThereIsNoOther() {
+        val old = token("""{"sub":"ada","exp":1}""")
+        val fresh = token("""{"sub":"ada","exp":2}""")
+        for ((provider, answer) in listOf(null to old, FellixUserJwtProvider { it.onUserJwt(null) } to old, FellixUserJwtProvider { it.onUserJwt(fresh) } to fresh)) {
+            val session = signedIn(old, provider)
+            session.receive(ChatEvent.TokenNeeded)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(listOf("identify" to answer), said())
+            assertEquals(answer, session.jwt)
         }
     }
 
     @Test
-    fun aTokenThatRanOutIsAskedForAgainAndASignOutWinsOverTheAnswer() {
-        val session = ChatSession(ApplicationProvider.getApplicationContext(), "wc_pk_1", FellixOptions(preloads = false)) {}
+    fun aSignOutWinsOverATokenStillOnItsWay() {
         val answers = mutableListOf<FellixUserJwtCallback>()
-        session.jwtProvider = FellixUserJwtProvider { answers += it }
-        session.login(token("""{"sub":"ada","exp":1}"""))
-        session.receive(ChatEvent.Loaded)
-        assertEquals(1, answers.size)
-
-        val fresh = token("""{"sub":"ada","exp":4000000000}""")
-        answers.single().onUserJwt(fresh)
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(fresh, session.jwt)
-        session.receive(ChatEvent.Loaded)
-        assertEquals("a token that still holds is not asked for", 1, answers.size)
-
-        session.login(token("""{"sub":"ada","exp":2}"""))
-        session.receive(ChatEvent.Loaded)
+        val session = signedIn(token("""{"sub":"ada"}"""), FellixUserJwtProvider { answers += it })
+        session.receive(ChatEvent.TokenNeeded)
         session.logout()
-        answers.last().onUserJwt(fresh)
+        answers.single().onUserJwt(token("""{"sub":"ada","exp":2}"""))
         shadowOf(Looper.getMainLooper()).idle()
         assertNull(session.jwt)
+        assertEquals(listOf("logout"), said().map { it.first })
     }
 }

@@ -16,7 +16,9 @@ class ExampleApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         val options = if (BuildConfig.FELLIX_HOST.isEmpty()) FellixOptions() else FellixOptions(host = BuildConfig.FELLIX_HOST)
-        if (BuildConfig.FELLIX_KEY.isNotEmpty()) FellixChat.configure(this, BuildConfig.FELLIX_KEY, options)
+        if (BuildConfig.FELLIX_KEY.isEmpty()) return
+        FellixChat.configure(this, BuildConfig.FELLIX_KEY, options)
+        FellixChat.setUserJwtProvider { it.onUserJwt(BuildConfig.FELLIX_JWT.ifEmpty { null }) }
     }
 }
 
@@ -49,6 +51,11 @@ class ExampleActivity : Activity() {
         button("Book") { FellixChat.present(this, FellixDestination.Booking) }
         button("Write a message") { FellixChat.present(this, FellixDestination.Composer("My card does not scan")) }
         button("Sign in") { FellixChat.login(BuildConfig.FELLIX_JWT) }
+        button("Sign in with a refused token") {
+            // The same person, with a signature the server refuses, as it refuses a token that ran out.
+            val (named, signature) = BuildConfig.FELLIX_JWT.let { it.substringBeforeLast('.') to it.substringAfterLast('.') }
+            FellixChat.login("$named.${signature.reversed()}")
+        }
         button("Sign out") { FellixChat.logout() }
         button("Send attributes") { FellixChat.setAttributes(mapOf("plan" to "pro", "seats" to 3)) }
         button("Track order_placed") { FellixChat.track("order_placed") }

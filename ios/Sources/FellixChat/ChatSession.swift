@@ -12,15 +12,10 @@ final class ChatSession: NSObject {
     let key: String
     private let options: FellixOptions
     private let defaults: UserDefaults
-    /// The app has this long to answer with a new token; then the chat opens with the one it has.
-    static let renewalDeadline: TimeInterval = 10
-
     var jwtProvider: (@MainActor () async -> String?)?
     private(set) var jwt: String?
     /// Moves on with each sign-in and sign-out, so a token asked for one person is never given to the next.
     private var signIns = 0
-    private var pages = 0
-    private var renewal: Task<Void, Never>?
     private var attributes: [String: FellixAttribute] = [:]
     private var moments: [(id: String, name: String)] = []
     private var language: String?
@@ -60,11 +55,33 @@ final class ChatSession: NSObject {
 
     func login(jwt: String) {
         guard self.jwt != jwt else { return }
-        // What the app said about one person is not true of the next.
-        if let last = self.jwt, ChatToken(last).subject != ChatToken(jwt).subject { attributes = [:] }
-        self.jwt = jwt
         signIns += 1
+        take(jwt)
         send(.identify(jwt))
+    }
+
+    private func take(_ next: String) {
+        // What the app said about one person, and what it had the chat hold for them, is not the next one's.
+        if let jwt, ChatToken(jwt).subject != ChatToken(next).subject {
+            attributes = [:]
+            moments = []
+            pendingDestination = nil
+        }
+        jwt = next
+    }
+
+    /// The server refused the token, as it does once it ran out. The page waits for an answer, also when there is no other
+    /// token. One that comes late still signs the person in.
+    private func renewToken() {
+        guard let jwt else { return }
+        guard let jwtProvider else { return send(.identify(jwt)) }
+        let asked = signIns
+        Task {
+            let next = await jwtProvider()
+            guard asked == signIns else { return }
+            if let next { take(next) }
+            send(.identify(next ?? jwt))
+        }
     }
 
     func logout() {
@@ -210,7 +227,9 @@ final class ChatSession: NSObject {
     func end() {
         dismiss(animated: false)
         deadline?.cancel()
-        renewal?.cancel()
+        jwtProvider = nil
+        jwt = nil
+        signIns += 1
         launcher?.remove()
         launcher = nil
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: ChatPage.handlerName)
@@ -240,17 +259,15 @@ final class ChatSession: NSObject {
 
     func receive(_ event: ChatEvent) {
         switch event {
-        case .loaded:
-            pageBooted = false
-            pages += 1
-            guard let jwt, let jwtProvider, ChatToken(jwt).isExpired() else { return boot() }
-            renew(with: jwtProvider)
+        case .loaded: boot()
+        case .tokenNeeded: renewToken()
         case .ready:
             guard loading == .loading else { return }
             deadline?.cancel()
             loading = .ready
         case let .unread(count): unread = count
-        case .close: dismiss(animated: true)
+        // One press can say it twice.
+        case .close: if screen?.isBeingDismissed == false { dismiss(animated: true) }
         case let .tracked(id): moments.removeAll { $0.id == id }
         case let .file(name, text): screen?.share(name: name, text: text)
         }
@@ -267,32 +284,18 @@ final class ChatSession: NSObject {
         for moment in moments { run(.track(id: moment.id, name: moment.name)) }
     }
 
-    /// The page came back after the token ran out, as it does when iOS ended its process in a long-running app.
-    private func renew(with provider: @escaping @MainActor () async -> String?) {
-        let asked = signIns
-        let page = pages
-        var answered = false
-        let finish: @MainActor (String?) -> Void = { [weak self] next in
-            guard let self, !answered, page == self.pages else { return }
-            answered = true
-            self.renewal?.cancel()
-            if let next, asked == self.signIns { self.jwt = next }
-            self.boot()
-        }
-        renewal?.cancel()
-        renewal = Task {
-            try? await Task.sleep(nanoseconds: UInt64(Self.renewalDeadline * 1_000_000_000))
-            if !Task.isCancelled { finish(nil) }
-        }
-        Task { finish(await provider()) }
-    }
-
     private func send(_ command: ChatCommand) {
         guard pageBooted else { return }
         run(command)
     }
 
-    private func run(_ command: ChatCommand) { webView?.evaluateJavaScript(ChatPage.script(command), completionHandler: nil) }
+    private func run(_ command: ChatCommand) {
+        onCommand?(command)
+        webView?.evaluateJavaScript(ChatPage.script(command), completionHandler: nil)
+    }
+
+    /// For the tests: what the page is told.
+    var onCommand: ((ChatCommand) -> Void)?
 
     private func sendContext() { send(.context(language: tag, scheme: scheme)) }
 

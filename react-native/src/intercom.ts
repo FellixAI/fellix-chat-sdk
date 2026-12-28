@@ -112,12 +112,18 @@ function attributesFrom(given: UserAttributes): FellixAttributes {
 let jwt: string | null = null
 let provider: (() => Promise<string | null>) | null = null
 let known = false
+/** Moves on with each sign-in and sign-out: one that waited for its token must not undo a later one. */
+let turns = 0
 
 async function identify(given: UserAttributes): Promise<boolean> {
+  const turn = ++turns
   const token = (await provider?.()) ?? jwt
+  if (turn !== turns) return false
   if (token) await FellixChat.login(token)
   else await missing('loginUserWithUserAttributes without setUserJwt', 'only a signed token names a person, so the chat stays anonymous.')
+  if (turn !== turns) return false
   await FellixChat.setAttributes(attributesFrom(given))
+  if (turn !== turns) return false
   if (given.languageOverride) await FellixChat.setLanguage(given.languageOverride)
   known = true
   return true
@@ -132,6 +138,7 @@ const Intercom = {
   },
   loginUserWithUserAttributes: identify,
   logout: async () => {
+    turns += 1
     jwt = null
     known = false
     return done(FellixChat.logout())

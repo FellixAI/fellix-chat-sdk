@@ -97,6 +97,7 @@ enum ChatEvent: Equatable {
     case ready
     case unread(Int)
     case close
+    case tokenNeeded
     case tracked(String)
     case file(name: String, text: String)
 
@@ -109,6 +110,7 @@ enum ChatEvent: Equatable {
         case "ready": self = .ready
         case "unread": self = .unread(max(0, body["count"] as? Int ?? 0))
         case "close": self = .close
+        case "token_needed": self = .tokenNeeded
         case "tracked":
             guard let id = body["id"] as? String else { return nil }
             self = .tracked(id)

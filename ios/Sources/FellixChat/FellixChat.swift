@@ -116,8 +116,8 @@ public enum FellixChat {
     /// app while the person is signed in: the SDK does not keep the token.
     public static func login(userJwt: String) throws { try configured().login(jwt: userJwt) }
 
-    /// Asked for a new token when the chat has to be opened again and the one from `login` has run out, as in an app that
-    /// stays open for days. Answer nil when there is none. It is not asked at the first sign-in.
+    /// Asked for a new token when Fellix refuses the one from `login`, as it does once it ran out in an app that stays open
+    /// for days. Answer nil when there is none.
     public static func setUserJwtProvider(_ provider: (@MainActor () async -> String?)?) throws {
         try configured().jwtProvider = provider
     }

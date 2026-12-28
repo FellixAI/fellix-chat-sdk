@@ -9,9 +9,16 @@ struct ExampleApp: App {
         var options = FellixOptions(language: environment["FELLIX_LANGUAGE"])
         if let host = environment["FELLIX_HOST"].flatMap(URL.init(string:)) { options.host = host }
         try? FellixChat.configure(key: environment["FELLIX_KEY"] ?? "", options: options)
+        try? FellixChat.setUserJwtProvider { environment["FELLIX_JWT"] }
     }
 
     var body: some Scene { WindowGroup { ExampleView() } }
+}
+
+/// The same person, with a signature the server refuses, as it refuses a token that ran out.
+private func refused(_ jwt: String) -> String {
+    guard let dot = jwt.lastIndex(of: ".") else { return jwt }
+    return jwt[...dot] + String(jwt[jwt.index(after: dot)...].reversed())
 }
 
 struct ExampleView: View {
@@ -29,6 +36,7 @@ struct ExampleView: View {
             }
             Section("Person") {
                 button("Sign in") { try FellixChat.login(userJwt: ProcessInfo.processInfo.environment["FELLIX_JWT"] ?? "") }
+                button("Sign in with a refused token") { try FellixChat.login(userJwt: refused(ProcessInfo.processInfo.environment["FELLIX_JWT"] ?? "")) }
                 button("Sign out") { try FellixChat.logout() }
                 button("Send attributes") { try FellixChat.setAttributes(["plan": "pro", "seats": 3]) }
                 button("Track order_placed") { try FellixChat.track("order_placed") }

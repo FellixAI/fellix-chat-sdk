@@ -10,7 +10,6 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import java.io.File
 import java.util.regex.Pattern
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -40,9 +39,14 @@ class ChatFlowTest {
     /** React Native writes a button in capitals. */
     private fun button(title: String): BySelector = By.text(Pattern.compile(Pattern.quote(title), Pattern.CASE_INSENSITIVE))
 
+    /** A message; its time stands in the same text. */
+    private fun bubble(text: String): BySelector = By.clazz("android.widget.TextView").textStartsWith(text)
+
     private fun find(selector: BySelector, seconds: Long = 10): UiObject2 {
         val found = device.wait(Until.findObject(selector), seconds * 1000)
-        if (found == null) keep("missing")
+        if (found == null) {
+            keep("missing")
+        }
         assertNotNull("$selector is not on screen", found)
         return found
     }
@@ -56,7 +60,8 @@ class ChatFlowTest {
     fun aWrittenMessageWaitsInTheBoxAndThePersonSendsIt() {
         val text = "My card does not scan"
         find(button("Write a message")).click()
-        assertEquals(text, find(box, 40).text)
+        find(box, 40)
+        find(By.clazz("android.widget.EditText").text(text), 5)
         keep("composer")
 
         find(box).click()
@@ -65,9 +70,11 @@ class ChatFlowTest {
         keep("keyboard")
         val keyboard = instrumentation.uiAutomation.windows.firstOrNull { it.type == 2 }?.let { window -> Rect().also(window::getBoundsInScreen) }
         if (keyboard != null) assertTrue("the keyboard covers the message box", find(box).visibleBounds.bottom <= keyboard.top)
+        val before = device.findObjects(bubble(text)).size
         find(By.text("Send")).click()
-        find(By.text(text).clazz("android.widget.TextView"), 15)
+        val sent = device.wait({ it.findObjects(bubble(text)).size > before }, 40_000)
         keep("sent")
+        assertTrue("the message is not in the conversation", sent)
 
         // The first press may only put the keyboard away.
         device.pressBack()
@@ -105,21 +112,30 @@ class ChatFlowTest {
         find(button("Chat")).click()
         find(box, 40).text = text
         find(By.text("Send")).click()
-        find(By.text(text).clazz("android.widget.TextView"), 15)
+        find(bubble(text), 40)
         find(close).click()
 
         find(button("Sign out")).click()
         find(button("Chat")).click()
         find(box, 40)
         Thread.sleep(3000)
-        assertNull(device.findObject(By.text(text)))
+        assertNull(device.findObject(bubble(text)))
         keep("signed-out")
         find(close).click()
 
         find(button("Sign in")).click()
         find(button("Chat")).click()
-        find(By.text(text), 40)
+        find(bubble(text), 40)
         keep("signed-in-again")
+    }
+
+    @Test
+    fun anAppWithANewerTokenIsAskedForIt() {
+        assumeTrue("fellix.jwt names nobody", BuildConfig.FELLIX_JWT.isNotEmpty())
+        find(button("Sign in with a refused token")).click()
+        find(button("Chat")).click()
+        find(box, 40)
+        keep("renewed")
     }
 
     @Test
@@ -131,7 +147,8 @@ class ChatFlowTest {
         find(button("Send attributes")).click()
         find(By.text("Send attributes: done"))
         find(button("Intercom compose")).click()
-        assertEquals("From the old name", find(box, 40).text)
+        find(box, 40)
+        find(By.clazz("android.widget.EditText").text("From the old name"), 5)
         keep("intercom")
     }
 }

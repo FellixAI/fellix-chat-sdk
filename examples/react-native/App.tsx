@@ -6,6 +6,11 @@ import { HOST, JWT, KEY } from './settings'
 
 const ready = FellixChat.configure(KEY, HOST ? { host: HOST } : {})
 
+ready.then(() => FellixChat.setUserJwtProvider(async () => JWT || null)).catch(() => {})
+
+/** The same person, with a signature the server refuses, as it refuses a token that ran out. */
+const refused = (jwt: string) => jwt.replace(/[^.]+$/, (signature) => [...signature].reverse().join(''))
+
 export default function App() {
   const [unread, setUnread] = useState(0)
   const [launcher, setLauncher] = useState(false)
@@ -33,6 +38,7 @@ export default function App() {
       {run('Write a message', () => FellixChat.presentComposer('My card does not scan'))}
       {run('Wrong id', () => FellixChat.presentArticle('abc'))}
       {run('Sign in', () => FellixChat.login(JWT))}
+      {run('Sign in with a refused token', () => FellixChat.login(refused(JWT)))}
       {run('Sign out', () => FellixChat.logout())}
       {run('Send attributes', () => FellixChat.setAttributes({ plan: 'pro', seats: 3, trial: false }))}
       {run('Intercom compose', () => Intercom.presentMessageComposer('From the old name'))}

@@ -104,7 +104,7 @@ jwt.sign({ sub: user.id, email: user.email, name: user.name }, process.env.FELLI
 - `sub` and `exp` are required. Use the same `sub` as on your website, so the person keeps one history.
 - The package keeps no token. Call `login` on each start.
 - An app can stay open longer than the token holds. Give a `setUserJwtProvider`, and the package asks your app for a new
-  token when it has to open the chat again.
+  one when Fellix refuses the old one.
 - Call `logout` when the person signs out. Their conversation leaves the device.
 - `setAttributes` is what the app claims. What you must be able to trust goes in the token.
 

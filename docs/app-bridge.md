@@ -41,7 +41,8 @@ origin only.
 | `loaded` | `bridge` (1) | The page listens. The app sends `boot` |
 | `ready` | | The panel is drawn. The app takes its spinner away |
 | `unread` | `count` | |
-| `close` | | The person pressed the close button |
+| `close` | | The person pressed the close button. One press can say it twice |
+| `token_needed` | | The server refused the person's token, as it does once it ran out. The app answers with `identify`, with the same token when it has no other |
 | `tracked` | `id` | |
 | `file` | `name`, `mime`, `text` | A calendar file for the app to open or share |
 

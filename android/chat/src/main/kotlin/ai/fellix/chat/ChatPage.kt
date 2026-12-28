@@ -107,6 +107,7 @@ internal sealed interface ChatEvent {
     data object Ready : ChatEvent
     data class Unread(val count: Int) : ChatEvent
     data object Close : ChatEvent
+    data object TokenNeeded : ChatEvent
     data class Tracked(val id: String) : ChatEvent
     data class File(val name: String, val mime: String, val text: String) : ChatEvent
 
@@ -123,6 +124,7 @@ internal sealed interface ChatEvent {
                 "ready" -> Ready
                 "unread" -> Unread(body.optInt("count").coerceAtLeast(0))
                 "close" -> Close
+                "token_needed" -> TokenNeeded
                 "tracked" -> body.optString("id").takeIf { it.isNotEmpty() }?.let(::Tracked)
                 "file" -> {
                     val name = body.optString("name").substringAfterLast('/')
