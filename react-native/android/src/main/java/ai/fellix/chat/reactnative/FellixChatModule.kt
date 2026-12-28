@@ -89,6 +89,7 @@ class FellixChatModule(private val context: ReactApplicationContext) : NativeFel
             "conversation" -> FellixDestination.Conversation(id)
             "article" -> FellixDestination.Article(id)
             "composer" -> FellixDestination.Composer(given["text"] as? String ?: "")
+            "button" -> FellixDestination.Button(given["key"] as? String ?: "", given["text"] as? String)
             else -> FellixDestination.Chat
         }
         FellixChat.present(context.currentActivity ?: context.applicationContext, place)

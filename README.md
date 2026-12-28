@@ -82,6 +82,7 @@ Call it on the main thread. The package adds the internet permission and no othe
 | `presentComposer(text)` | `present(.composer(text:))` | `present(context, FellixDestination.Composer(text))` |
 | `presentConversation(id)` | `present(.conversation(id:))` | `present(context, FellixDestination.Conversation(id))` |
 | `presentArticle(id)` | `present(.article(id:))` | `present(context, FellixDestination.Article(id))` |
+| `presentChatButton(key, text?)` | `present(.button(key:text:))` | `present(context, FellixDestination.Button(key, text))` |
 | `dismiss()` | `dismiss()` | `dismiss()` |
 | `getUnreadCount()`, `onUnreadCountChange` | `unreadCount`, `unreadCountDidChange` | `unreadCount`, `addUnreadListener` |
 | `onLink` | `onLink` | `linkHandler` |
@@ -89,6 +90,8 @@ Call it on the main thread. The package adds the internet permission and no othe
 | `setLanguage`, `setAppearance` | the same | the same |
 
 - `presentComposer` puts text in the message box. The person sends it; the package never does.
+- `presentChatButton` presses a chat button from the chat's settings in Fellix, by its key. Its message is sent at the press,
+  and its question and hand-over follow as on a website. `text` is sent in the message's place.
 - The unread count is live while the app runs. This version sends no push notifications.
 - Error codes: `not_configured`, `invalid_key`, `no_presenter` (iOS), `wrong_thread` (Android), `invalid_argument` (React
   Native).

@@ -12,6 +12,9 @@ public enum FellixDestination: Equatable, Sendable {
     case article(id: Int)
     /// The message box with this text in it. The person sends it; the SDK never does.
     case composer(text: String)
+    /// Presses the chat button with this key, as its button on your website does: the button's message is sent, or `text`
+    /// in its place. A key the chat does not have only opens the chat.
+    case button(key: String, text: String? = nil)
 }
 
 /// A plain value the team sees beside the person: text, a number or yes/no.

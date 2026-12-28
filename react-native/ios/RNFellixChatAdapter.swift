@@ -85,6 +85,7 @@ public final class RNFellixChatAdapter: NSObject {
         case "conversation": .conversation(id: id)
         case "article": .article(id: id)
         case "composer": .composer(text: destination["text"] as? String ?? "")
+        case "button": .button(key: destination["key"] as? String ?? "", text: destination["text"] as? String)
         default: .chat
         }
         try coded { try FellixChat.present(place) }

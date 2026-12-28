@@ -88,6 +88,7 @@ internal object ChatCommand {
             is FellixDestination.Conversation -> JSONObject().put("conversation_id", destination.id)
             is FellixDestination.Article -> JSONObject().put("article_id", destination.id)
             is FellixDestination.Composer -> JSONObject().put("view", "chat").put("text", destination.text)
+            is FellixDestination.Button -> JSONObject().put("button", destination.key).putOpt("text", destination.text)
         }
 
     fun scalars(attributes: Map<String, Any?>): JSONObject {

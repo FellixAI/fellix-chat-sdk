@@ -28,8 +28,9 @@ The person's token never stands in the address. It goes over the bridge.
 | `go` | `target` | |
 | `logout` | | |
 
-`target`: `view` (`chat`, `help`, `schedule`), `conversation_id`, `article_id`, `text`. The text is put in the message box
-and never sent.
+`target`: `view` (`chat`, `help`, `schedule`), `conversation_id`, `article_id`, `text`, `button`. The text is put in the message box
+and never sent. With `button`, the key of a chat button, the page presses that button: its message is sent, or `text` in its
+place. A page from before `button` passes over it.
 
 ## From the page to the app
 

@@ -29,6 +29,8 @@ final class ChatPageTests: XCTestCase {
         XCTAssertEqual(ChatCommand.target(.help) as NSDictionary, ["view": "help"])
         XCTAssertEqual(ChatCommand.target(.booking) as NSDictionary, ["view": "schedule"])
         XCTAssertEqual(ChatCommand.target(.article(id: 7)) as NSDictionary, ["article_id": 7])
+        XCTAssertEqual(ChatCommand.target(.button(key: "branded-app")) as NSDictionary, ["button": "branded-app"])
+        XCTAssertEqual(ChatCommand.target(.button(key: "branded-app", text: "Hi")) as NSDictionary, ["button": "branded-app", "text": "Hi"])
         XCTAssertEqual(ChatCommand.target(.composer(text: "Hi")) as NSDictionary, ["view": "chat", "text": "Hi"])
     }
 

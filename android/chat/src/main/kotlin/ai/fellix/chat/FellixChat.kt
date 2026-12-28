@@ -22,6 +22,12 @@ public sealed interface FellixDestination {
 
     /** The message box with this text in it. The person sends it; the SDK never does. */
     public data class Composer(val text: String) : FellixDestination
+
+    /**
+     * Presses the chat button with this key, as its button on your website does: the button's message is sent, or [text]
+     * in its place. A key the chat does not have only opens the chat.
+     */
+    public data class Button @JvmOverloads constructor(val key: String, val text: String? = null) : FellixDestination
 }
 
 public enum class FellixAppearance {

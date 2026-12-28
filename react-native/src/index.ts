@@ -120,6 +120,16 @@ export const FellixChat = {
   presentComposer: (text = '') => call(() => Native.present(text.trim() ? { view: 'composer', text } : { view: 'chat' })),
   presentConversation: (id: number | string) => call(async () => Native.present({ view: 'conversation', id: rowId(id) })),
   presentArticle: (id: number | string) => call(async () => Native.present({ view: 'article', id: rowId(id) })),
+
+  /**
+   * Presses the chat button with this key, as its button on your website does: the button's message is sent, or `text` in
+   * its place. A key the chat does not have only opens the chat.
+   */
+  presentChatButton: (key: string, text?: string) =>
+    call(async () => {
+      if (!key.trim()) throw new FellixChatError('invalid_argument', 'A chat button needs its key.')
+      return Native.present({ view: 'button', key: key.trim(), ...(text?.trim() ? { text } : {}) })
+    }),
   dismiss: () => call(() => Native.dismiss()),
 
   /** Shows or hides a round chat button above every screen. Hidden until this asks for it. */

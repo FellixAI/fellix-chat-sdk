@@ -36,6 +36,7 @@ export default function App() {
       {run('Help centre', () => FellixChat.presentHelpCenter())}
       {run('Book', () => FellixChat.presentBooking())}
       {run('Write a message', () => FellixChat.presentComposer('My card does not scan'))}
+      {run('Press a chat button', () => FellixChat.presentChatButton('talk-to-us'))}
       {run('Wrong id', () => FellixChat.presentArticle('abc'))}
       {run('Sign in', () => FellixChat.login(JWT))}
       {run('Sign in with a refused token', () => FellixChat.login(refused(JWT)))}

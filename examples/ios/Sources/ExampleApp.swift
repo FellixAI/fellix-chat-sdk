@@ -33,6 +33,9 @@ struct ExampleView: View {
                 button("Help centre") { try FellixChat.present(.help) }
                 button("Book") { try FellixChat.present(.booking) }
                 button("Write a message") { try FellixChat.present(.composer(text: "My card does not scan")) }
+                button("Press a chat button") {
+                    try FellixChat.present(.button(key: ProcessInfo.processInfo.environment["FELLIX_BUTTON"] ?? "talk-to-us"))
+                }
             }
             Section("Person") {
                 button("Sign in") { try FellixChat.login(userJwt: ProcessInfo.processInfo.environment["FELLIX_JWT"] ?? "") }

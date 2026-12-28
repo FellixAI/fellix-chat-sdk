@@ -78,6 +78,7 @@ struct ChatCommand {
         case let .conversation(id): ["conversation_id": id]
         case let .article(id): ["article_id": id]
         case let .composer(text): ["view": "chat", "text": text]
+        case let .button(key, text): text.map { ["button": key, "text": $0] } ?? ["button": key]
         }
     }
 

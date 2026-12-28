@@ -46,6 +46,12 @@ class ChatPageTest {
     }
 
     @Test
+    fun aChatButtonTravelsWithItsKeyAndTheAppsOwnWords() {
+        assertEquals("""{"button":"branded-app"}""", ChatCommand.target(FellixDestination.Button("branded-app")).toString())
+        assertEquals("Hi", ChatCommand.target(FellixDestination.Button("branded-app", "Hi")).getString("text"))
+    }
+
+    @Test
     fun textCannotEndTheScriptItTravelsIn() {
         val text = "\"); alert(1); //\n</script>\u2028\u2029'"
         val script = ChatPage.script(ChatCommand.go(FellixDestination.Composer(text)))

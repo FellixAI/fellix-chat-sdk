@@ -12,11 +12,19 @@ describe('FellixChat', () => {
     await FellixChat.presentComposer('  ')
     await FellixChat.presentConversation('42')
     await FellixChat.presentArticle(7)
+    await FellixChat.presentChatButton('branded-app')
+    await FellixChat.presentChatButton(' branded-app ', 'Hi')
 
     expect(native.present.mock.calls.flat()).toEqual([
       { view: 'chat' }, { view: 'help' }, { view: 'booking' }, { view: 'composer', text: 'Hi' }, { view: 'chat' },
       { view: 'conversation', id: 42 }, { view: 'article', id: 7 },
+      { view: 'button', key: 'branded-app' }, { view: 'button', key: 'branded-app', text: 'Hi' },
     ])
+  })
+
+  it('refuses a chat button without a key', async () => {
+    await expect(FellixChat.presentChatButton('  ')).rejects.toMatchObject({ code: 'invalid_argument' })
+    expect(native.present).not.toHaveBeenCalled()
   })
 
   it.each(['', 'abc', '-1', 0, 1.5, NaN])('refuses %p as an id', async (id) => {
