@@ -151,8 +151,9 @@ class ChatFlowTest {
     fun aChatButtonSendsItsMessageAndAnUnknownKeySendsNothing() {
         val given = InstrumentationRegistry.getArguments()
         val key = given.getString("fellix.button")
-        assumeTrue("fellix.button names no chat button", key != null && other == null)
-        val said = bubble(given.getString("fellix.button.message")!!.replace('_', ' '))
+        val message = given.getString("fellix.button.message")
+        assumeTrue("fellix.button names no chat button", key != null && message != null && other == null)
+        val said = bubble(message!!.replace('_', ' '))
         fun press() {
             find(button("Press a chat button")).click()
             find(box, 40)
@@ -169,6 +170,7 @@ class ChatFlowTest {
         press()
         keep("unknown-key")
         assertEquals("an unknown key sent a message", 0, device.findObjects(said).size)
+        assertNull("the key itself was sent", device.findObject(bubble("no-such-button")))
         leave()
 
         start("--es fellix.button $key")
@@ -185,6 +187,23 @@ class ChatFlowTest {
             assertEquals("a second press sent the message again while its question waits", 1, device.findObjects(said).size)
         }
         leave()
+    }
+
+    /** The press waits for a page that is not loaded. Run it alone: another test in the same process leaves a loaded page. */
+    @Test
+    fun aChatButtonPressedBeforeThePageIsLoadedSendsItsMessage() {
+        val message = InstrumentationRegistry.getArguments().getString("fellix.button.message")
+        assumeTrue("fellix.button.message names no message", message != null && other == null)
+        val said = bubble(message!!.replace('_', ' '))
+        find(button("Sign out")).click()
+        find(button("Press a chat button")).click()
+        assertNull("the page was loaded already", device.findObject(box))
+        find(said, 40)
+        Thread.sleep(3000)
+        keep("button-cold")
+        assertEquals(1, device.findObjects(said).size)
+        find(close).click()
+        find(button("Press a chat button"))
     }
 
     @Test
