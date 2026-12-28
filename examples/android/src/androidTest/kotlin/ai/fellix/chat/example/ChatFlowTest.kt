@@ -16,7 +16,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestName
 import org.junit.runner.RunWith
 
 /** The SDK against a real panel: `-Pfellix.key=… -Pfellix.host=http://localhost:3103`, with `adb reverse tcp:3103 tcp:3103`. */
@@ -29,11 +31,22 @@ class ChatFlowTest {
     private val other: String? = InstrumentationRegistry.getArguments().getString("fellix.app")
     private val close: BySelector = By.text("Close chat")
 
+    @get:Rule
+    val test = TestName()
+
+    /** `-Pfellix.only=<test>` builds one test in, for a device farm that runs all of them. */
     @Before
     fun open() {
-        assumeTrue("fellix.key names no channel", BuildConfig.FELLIX_KEY.isNotEmpty())
+        val only = BuildConfig.FELLIX_ONLY_TEST
+        assertTrue("fellix.only names no test: $only", only.isEmpty() || javaClass.methods.any { it.name == only })
+        assumeTrue("not the test asked for", only.isEmpty() || only == test.methodName)
+        need("fellix.key names no channel", BuildConfig.FELLIX_KEY.isNotEmpty())
         start()
     }
+
+    /** What a test cannot run without: it is skipped, or fails when it was asked for by name. */
+    private fun need(message: String, met: Boolean) =
+        if (BuildConfig.FELLIX_ONLY_TEST.isEmpty()) assumeTrue(message, met) else assertTrue(message, met)
 
     private fun start(extras: String = "") {
         val screen = other?.let { "$it/.MainActivity" } ?: "${instrumentation.targetContext.packageName}/.ExampleActivity"
@@ -111,7 +124,7 @@ class ChatFlowTest {
     /** Needs `-Pfellix.jwt`, signed for this channel. */
     @Test
     fun aPersonsConversationLeavesWithThem() {
-        assumeTrue("fellix.jwt names nobody", BuildConfig.FELLIX_JWT.isNotEmpty())
+        need("fellix.jwt names nobody", BuildConfig.FELLIX_JWT.isNotEmpty())
         val text = "Signed in ${System.currentTimeMillis() / 1000}"
         find(button("Sign in")).click()
         find(button("Chat")).click()
@@ -136,7 +149,7 @@ class ChatFlowTest {
 
     @Test
     fun anAppWithANewerTokenIsAskedForIt() {
-        assumeTrue("fellix.jwt names nobody", BuildConfig.FELLIX_JWT.isNotEmpty())
+        need("fellix.jwt names nobody", BuildConfig.FELLIX_JWT.isNotEmpty())
         find(button("Sign in with a refused token")).click()
         find(button("Chat")).click()
         find(box, 40)
@@ -144,16 +157,14 @@ class ChatFlowTest {
     }
 
     /**
-     * Needs `-e fellix.button`, the key of a chat button of this channel, and `-e fellix.button.message`, its message. With
-     * `-e fellix.button.question` it also waits for the button's question. An underscore stands for a space.
+     * Needs `-Pfellix.button`, the key of a chat button of this channel, and `-Pfellix.button.message`, its message. With
+     * `-Pfellix.button.question` it also waits for the button's question. They are built in, as a device farm takes no arguments.
      */
     @Test
     fun aChatButtonSendsItsMessageAndAnUnknownKeySendsNothing() {
-        val given = InstrumentationRegistry.getArguments()
-        val key = given.getString("fellix.button")
-        val message = given.getString("fellix.button.message")
-        assumeTrue("fellix.button names no chat button", key != null && message != null && other == null)
-        val said = bubble(message!!.replace('_', ' '))
+        val key = BuildConfig.FELLIX_BUTTON
+        need("fellix.button names no chat button", key.isNotEmpty() && BuildConfig.FELLIX_BUTTON_MESSAGE.isNotEmpty() && other == null)
+        val said = bubble(BuildConfig.FELLIX_BUTTON_MESSAGE)
         fun press() {
             find(button("Press a chat button")).click()
             find(box, 40)
@@ -178,8 +189,8 @@ class ChatFlowTest {
         find(said, 40)
         keep("button-sent")
         assertEquals(1, device.findObjects(said).size)
-        given.getString("fellix.button.question")?.let {
-            find(bubble(it.replace('_', ' ')), 40)
+        if (BuildConfig.FELLIX_BUTTON_QUESTION.isNotEmpty()) {
+            find(bubble(BuildConfig.FELLIX_BUTTON_QUESTION), 40)
             keep("button-asked")
             leave()
             press()
@@ -192,9 +203,8 @@ class ChatFlowTest {
     /** The press waits for a page that is not loaded. Run it alone: another test in the same process leaves a loaded page. */
     @Test
     fun aChatButtonPressedBeforeThePageIsLoadedSendsItsMessage() {
-        val message = InstrumentationRegistry.getArguments().getString("fellix.button.message")
-        assumeTrue("fellix.button.message names no message", message != null && other == null)
-        val said = bubble(message!!.replace('_', ' '))
+        need("fellix.button names no chat button", BuildConfig.FELLIX_BUTTON.isNotEmpty() && BuildConfig.FELLIX_BUTTON_MESSAGE.isNotEmpty() && other == null)
+        val said = bubble(BuildConfig.FELLIX_BUTTON_MESSAGE)
         find(button("Sign out")).click()
         find(button("Press a chat button")).click()
         assertNull("the page was loaded already", device.findObject(box))
@@ -208,7 +218,7 @@ class ChatFlowTest {
 
     @Test
     fun theReactNativeCallsAnswer() {
-        assumeTrue("for the React Native example", other != null)
+        need("for the React Native example", other != null)
         find(By.text("Ready"), 30)
         find(button("Wrong id")).click()
         find(By.text("Wrong id: invalid_argument"))

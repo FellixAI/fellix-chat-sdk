@@ -50,7 +50,7 @@ class ExampleActivity : Activity() {
         button("Help centre") { FellixChat.present(this, FellixDestination.Help) }
         button("Book") { FellixChat.present(this, FellixDestination.Booking) }
         button("Write a message") { FellixChat.present(this, FellixDestination.Composer("My card does not scan")) }
-        button("Press a chat button") { FellixChat.present(this, FellixDestination.Button(intent.getStringExtra("fellix.button") ?: "talk-to-us")) }
+        button("Press a chat button") { FellixChat.present(this, FellixDestination.Button(intent.getStringExtra("fellix.button") ?: BuildConfig.FELLIX_BUTTON.ifEmpty { "talk-to-us" })) }
         button("Sign in") { FellixChat.login(BuildConfig.FELLIX_JWT) }
         button("Sign in with a refused token") {
             // The same person, with a signature the server refuses, as it refuses a token that ran out.

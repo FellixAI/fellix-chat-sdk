@@ -1,6 +1,9 @@
 plugins { id("com.android.application") }
 
-fun setting(name: String) = "\"${providers.gradleProperty(name).orElse("").get()}\""
+fun setting(name: String): String {
+    val value = providers.gradleProperty(name).orElse("").get()
+    return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\""
+}
 
 android {
     namespace = "ai.fellix.chat.example"
@@ -15,6 +18,10 @@ android {
         buildConfigField("String", "FELLIX_KEY", setting("fellix.key"))
         buildConfigField("String", "FELLIX_HOST", setting("fellix.host"))
         buildConfigField("String", "FELLIX_JWT", setting("fellix.jwt"))
+        buildConfigField("String", "FELLIX_ONLY_TEST", setting("fellix.only"))
+        buildConfigField("String", "FELLIX_BUTTON", setting("fellix.button"))
+        buildConfigField("String", "FELLIX_BUTTON_MESSAGE", setting("fellix.button.message"))
+        buildConfigField("String", "FELLIX_BUTTON_QUESTION", setting("fellix.button.question"))
     }
     buildFeatures { buildConfig = true }
     compileOptions {
