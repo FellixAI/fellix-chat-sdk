@@ -4,5 +4,6 @@
     <string name="fellix_chat_close">بستن چت</string>
     <string name="fellix_chat_load_failed">چت باز نشد. اتصال اینترنت را بررسی کنید و دوباره امتحان کنید.</string>
     <string name="fellix_chat_retry">تلاش دوباره</string>
+    <string name="fellix_chat_messages">پیام‌ها</string>
     <string name="fellix_chat_launcher">با ما گفتگو کنید</string>
 </resources>

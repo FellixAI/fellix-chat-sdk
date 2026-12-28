@@ -97,6 +97,8 @@ public final class RNFellixChatAdapter: NSObject {
         try coded { try FellixChat.setLauncherBottomPadding(padding) }
     }
 
+    @objc public func setPushToken(_ token: String) throws { try coded { try FellixChat.setPushToken(text: token) } }
+
     @objc public func setHandlesLinks(_ handles: Bool) {
         FellixChat.onLink = handles ? { [onLink] url in
             onLink(url.absoluteString)

@@ -65,7 +65,7 @@ FellixChat.login(tokenFromYourServer)
 FellixChat.present(activity)
 ```
 
-Call it on the main thread. The package adds the internet permission and no other.
+Call it on the main thread, except `isFellixPush` and `showPush`. The package adds the internet permission and no other.
 
 ## What it does
 
@@ -86,15 +86,83 @@ Call it on the main thread. The package adds the internet permission and no othe
 | `dismiss()` | `dismiss()` | `dismiss()` |
 | `getUnreadCount()`, `onUnreadCountChange` | `unreadCount`, `unreadCountDidChange` | `unreadCount`, `addUnreadListener` |
 | `onLink` | `onLink` | `linkHandler` |
+| `setPushToken(token)` | `setPushToken(deviceToken)`, `setPushToken(firebase:)` | `setPushToken(firebaseToken)` |
+| `isFellixPush(data)`, `handlePush(data)` | `isFellixPush(userInfo)`, `handlePush(userInfo)` | `isFellixPush(data)`, `showPush(data, title, body)`, `handlePush(context, intent)` |
 | `setLauncherVisible`, `setLauncherBottomPadding` | the same | the same |
 | `setLanguage`, `setAppearance` | the same | the same |
 
 - `presentComposer` puts text in the message box. The person sends it; the package never does.
 - `presentChatButton` presses a chat button from the chat's settings in Fellix, by its key. Its message is sent at the press,
   and its question and hand-over follow as on a website. `text` is sent in the message's place.
-- The unread count is live while the app runs. This version sends no push notifications.
+- The unread count is live while the app runs. While it is closed, a reply comes as a push (see below).
 - Error codes: `not_configured`, `invalid_key`, `no_presenter` (iOS), `wrong_thread` (Android), `invalid_argument` (React
   Native).
+
+## Push notifications
+
+A reply that nobody reads within 10 seconds goes to the person's phones as a push. Fellix sends it with **your** key, so it
+comes from your app.
+
+1. In Fellix, open the web chat channel's **Mobile app** page. Add your app's bundle ID or package name, and upload your
+   Apple key (`.p8`) or your Firebase service account (`.json`).
+2. In your app, ask the person for the permission, as for any push.
+3. Give the phone's token to the package on each start, after `configure`.
+4. Give a pressed push to `handlePush`. It opens the conversation. It answers `false` for a push that is not the chat's.
+
+The phone is registered when the chat loads. With `preloads` off, that is the first time the person opens it. After `logout`
+the phone takes no more pushes of that person.
+
+**React Native**, here with `@react-native-firebase/messaging`:
+
+```ts
+await FellixChat.setPushToken(await messaging().getToken())
+messaging().onTokenRefresh((token) => FellixChat.setPushToken(token))
+messaging().onNotificationOpenedApp((message) => FellixChat.handlePush(message.data))
+messaging().getInitialNotification().then((message) => FellixChat.handlePush(message?.data))
+```
+
+On iOS, `setPushToken` takes Apple's own token too, as `getDevicePushTokenAsync` of `expo-notifications` gives it.
+
+**iOS**, in your app delegate:
+
+```swift
+func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+    try? FellixChat.setPushToken(deviceToken)
+}
+
+// UNUserNotificationCenterDelegate
+func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    _ = try? await FellixChat.handlePush(response.notification.request.content.userInfo)
+}
+
+func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+    let reading = await FellixChat.isPresented && FellixChat.isFellixPush(notification.request.content.userInfo)
+    return reading ? [] : [.banner, .sound]
+}
+```
+
+**Android**, in your `FirebaseMessagingService` and your first activity:
+
+```kotlin
+override fun onNewToken(token: String) {
+    Handler(Looper.getMainLooper()).post { FellixChat.setPushToken(token) }
+}
+
+// Firebase shows a push while the app is closed. While it is open, the package does.
+override fun onMessageReceived(message: RemoteMessage) {
+    if (FellixChat.showPush(message.data, message.notification?.title, message.notification?.body)) return
+}
+
+override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    if (savedInstanceState == null) FellixChat.handlePush(this, intent)
+}
+
+override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    FellixChat.handlePush(this, intent)
+}
+```
 
 ## Who the person is
 

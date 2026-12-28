@@ -34,6 +34,33 @@ final class ChatPageTests: XCTestCase {
         XCTAssertEqual(ChatCommand.target(.composer(text: "Hi")) as NSDictionary, ["view": "chat", "text": "Hi"])
     }
 
+    func testAPushTokenSaysWhoseItIs() throws {
+        let apple = try XCTUnwrap(ChatPushToken(text: " " + String(repeating: "AB", count: 32) + "\n"))
+        XCTAssertEqual(apple.provider, "apns")
+        XCTAssertEqual(apple.token, String(repeating: "ab", count: 32))
+        XCTAssertEqual(ChatPushToken(text: "dQw4:APA91bE-x_1")?.provider, "fcm")
+        XCTAssertNil(ChatPushToken(text: " "))
+        XCTAssertEqual(try body(.push(ChatPushToken(provider: "apns", token: "ab", sandbox: true))), [
+            "type": "push", "push": ["provider": "apns", "token": "ab", "sandbox": true] as NSDictionary,
+        ] as NSDictionary)
+    }
+
+    func testABuildSaysWhichOfApplesServersItsPushesComeFrom() {
+        func profile(_ entitlements: String) -> Data {
+            Data([0x30, 0x82]) + Data("<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>Entitlements</key><dict>\(entitlements)</dict></dict></plist>".utf8) + Data([0, 1])
+        }
+        XCTAssertEqual(ChatPush.environment(ofProfile: profile("<key>aps-environment</key><string>development</string>")), "development")
+        XCTAssertNil(ChatPush.environment(ofProfile: profile("")))
+        XCTAssertNil(ChatPush.environment(ofProfile: Data("nonsense".utf8)))
+    }
+
+    func testAPushNamesItsConversation() {
+        XCTAssertEqual(ChatPush.destination(["conversation_id": "42"]), .conversation(id: 42))
+        XCTAssertEqual(ChatPush.destination(["conversation_id": "x"]), .chat)
+        XCTAssertTrue(FellixChat.isFellixPush(["fellix": "chat"]))
+        XCTAssertFalse(FellixChat.isFellixPush(["aps": [:] as [String: Any]]))
+    }
+
     func testTextCannotEndTheScriptItTravelsIn() throws {
         let text = "\"); alert(1); //\n</script>\u{2028}\u{2029}'"
         let script = ChatPage.script(.go(.composer(text: text)))
@@ -174,6 +201,37 @@ final class FellixChatTests: XCTestCase {
         try await until { !sent().isEmpty }
         XCTAssertEqual(sent().map(ChatPage.script), [ChatPage.script(.identify(new))])
         XCTAssertEqual(session.jwt, new)
+    }
+
+    @MainActor
+    func testThePageHearsThePushTokenAtItsStartAndWhenItChanges() {
+        let session = ChatSession(key: "wc_pk_1", options: FellixOptions(preloads: false))
+        var sent: [ChatCommand] = []
+        session.onCommand = { sent.append($0) }
+        let first = ChatPushToken.firebase("one"), second = ChatPushToken.firebase("two")
+        session.setPushToken(first)
+        XCTAssertTrue(sent.isEmpty)
+        session.receive(.loaded)
+        XCTAssertEqual(sent.first?.body["push"] as? [String: String], ["provider": "fcm", "token": "one"])
+        sent = []
+        session.setPushToken(first)
+        session.setPushToken(second)
+        XCTAssertEqual(sent.map(ChatPage.script), [ChatPage.script(.push(second))])
+    }
+
+    @MainActor
+    func testAConversationOpenedBeforeTheSignInIsOpenedAgainAfterIt() throws {
+        let session = ChatSession(key: "wc_pk_1", options: FellixOptions(preloads: false))
+        session.receive(.loaded)
+        session.go(to: .conversation(id: 42))
+        var sent: [ChatCommand] = []
+        session.onCommand = { sent.append($0) }
+        session.login(jwt: try token(["sub": "ada"]))
+        XCTAssertEqual(sent.map { $0.body["type"] as? String }, ["identify", "go"])
+        XCTAssertEqual(sent.last?.body["target"] as? [String: Int], ["conversation_id": 42])
+        sent = []
+        session.login(jwt: try token(["sub": "ada", "exp": 2]))
+        XCTAssertEqual(sent.map { $0.body["type"] as? String }, ["identify"])
     }
 
     @MainActor

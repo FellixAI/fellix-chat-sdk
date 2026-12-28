@@ -197,7 +197,7 @@ const Intercom = {
   setBottomPadding: (padding: number) => done(FellixChat.setLauncherBottomPadding(padding)),
   setThemeMode: (mode: `${ThemeMode}`) => done(FellixChat.setAppearance(mode === 'LIGHT' ? 'light' : mode === 'DARK' ? 'dark' : 'system')),
 
-  sendTokenToIntercom: (_token: string) => missing('sendTokenToIntercom', 'this version sends no push notifications.'),
+  sendTokenToIntercom: (token: string) => done(FellixChat.setPushToken(token)),
   setInAppMessageVisibility: (_visibility: `${Visibility}`) => missing('setInAppMessageVisibility', 'Fellix shows nothing by itself in an app.'),
   suppressProactiveContent: (_types: ProactiveContentType[]) => missing('suppressProactiveContent', 'Fellix shows nothing by itself in an app.'),
   setMessengerStyleId: (_id: string | null) => missing('setMessengerStyleId', "the look comes from the channel's settings."),

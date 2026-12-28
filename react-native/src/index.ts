@@ -18,6 +18,9 @@ export interface FellixOptions {
   host?: string
 }
 
+/** What came with a push, as the app's push library gives it. */
+export type FellixPushData = Record<string, unknown> | null | undefined
+
 /** The same codes as the iOS and Android packages. */
 export type FellixErrorCode = 'not_configured' | 'invalid_key' | 'no_presenter' | 'invalid_argument' | 'unknown'
 
@@ -131,6 +134,24 @@ export const FellixChat = {
       return Native.present({ view: 'button', key: key.trim(), ...(text?.trim() ? { text } : {}) })
     }),
   dismiss: () => call(() => Native.dismiss()),
+
+  /**
+   * The phone's push token, from the library your app takes its pushes with: Firebase's on Android, and Apple's or Firebase's
+   * on iOS. Give it on each start: replies then reach the person as a push while the app is closed. Upload your key in
+   * Fellix first.
+   */
+  setPushToken: (token: string) => call(async () => (token.trim() ? Native.setPushToken(token.trim()) : undefined)),
+
+  /** Whether a push is the chat's, for an app that takes pushes of its own. `data` is the push's own data. */
+  isFellixPush: (data: FellixPushData): boolean => data?.fellix === 'chat',
+
+  /** Opens the conversation of the push the person pressed. False, and nothing happens, when the push is not the chat's. */
+  handlePush: async (data: FellixPushData): Promise<boolean> => {
+    if (data?.fellix !== 'chat') return false
+    const id = Number(data.conversation_id)
+    await (Number.isSafeInteger(id) && id > 0 ? FellixChat.presentConversation(id) : FellixChat.present())
+    return true
+  },
 
   /** Shows or hides a round chat button above every screen. Hidden until this asks for it. */
   setLauncherVisible: (visible: boolean) => call(() => Native.setLauncherVisible(visible)),

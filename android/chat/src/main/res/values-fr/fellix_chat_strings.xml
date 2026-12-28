@@ -4,5 +4,6 @@
     <string name="fellix_chat_close">Fermer le chat</string>
     <string name="fellix_chat_load_failed">Nous n\'avons pas pu ouvrir le chat pour le moment. Vérifiez votre connexion et réessayez.</string>
     <string name="fellix_chat_retry">Réessayer</string>
+    <string name="fellix_chat_messages">Messages</string>
     <string name="fellix_chat_launcher">Écrivez-nous</string>
 </resources>

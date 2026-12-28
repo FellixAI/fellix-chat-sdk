@@ -4,5 +4,6 @@
     <string name="fellix_chat_close">Chatni yopish</string>
     <string name="fellix_chat_load_failed">Chatni hozir ocholmadik. Ulanishingizni tekshiring va qayta urinib koʻring.</string>
     <string name="fellix_chat_retry">Qayta urinish</string>
+    <string name="fellix_chat_messages">Xabarlar</string>
     <string name="fellix_chat_launcher">Bizga yozing</string>
 </resources>

@@ -4,5 +4,6 @@
     <string name="fellix_chat_close">Чатты жабу</string>
     <string name="fellix_chat_load_failed">Чатты аша алмадық. Байланысыңызды тексеріп, қайталап көріңіз.</string>
     <string name="fellix_chat_retry">Қайталау</string>
+    <string name="fellix_chat_messages">Хабарламалар</string>
     <string name="fellix_chat_launcher">Бізге жазыңыз</string>
 </resources>

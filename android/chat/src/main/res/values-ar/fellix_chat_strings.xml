@@ -4,5 +4,6 @@
     <string name="fellix_chat_close">إغلاق المحادثة</string>
     <string name="fellix_chat_load_failed">تعذّر فتح المحادثة الآن. تحقّق من اتصالك وحاول مرة أخرى.</string>
     <string name="fellix_chat_retry">حاول مرة أخرى</string>
+    <string name="fellix_chat_messages">الرسائل</string>
     <string name="fellix_chat_launcher">تحدث معنا</string>
 </resources>

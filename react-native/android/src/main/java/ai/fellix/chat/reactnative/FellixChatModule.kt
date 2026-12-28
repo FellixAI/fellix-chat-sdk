@@ -115,6 +115,8 @@ class FellixChatModule(private val context: ReactApplicationContext) : NativeFel
     override fun answerUserJwt(id: String, userJwt: String?, promise: Promise) =
         run(promise) { questions.remove(id)?.onUserJwt(userJwt) }
 
+    override fun setPushToken(token: String, promise: Promise) = run(promise) { FellixChat.setPushToken(token) }
+
     private fun appearance(name: String?) = when (name) {
         "light" -> FellixAppearance.LIGHT
         "dark" -> FellixAppearance.DARK

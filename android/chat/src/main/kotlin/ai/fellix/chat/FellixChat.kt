@@ -4,7 +4,9 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.Handler
 import android.os.Looper
 
 /** Where the chat opens. */
@@ -143,6 +145,41 @@ public object FellixChat {
     @JvmOverloads
     public fun present(context: Context, destination: FellixDestination = FellixDestination.Chat): Unit =
         configured().present(context, destination)
+
+    /**
+     * The phone's Firebase token. Give it on each start, and from `onNewToken`: replies then reach the person as a
+     * notification while the app is closed. Upload your Firebase key in Fellix first.
+     */
+    @JvmStatic
+    public fun setPushToken(firebaseToken: String) {
+        val session = configured()
+        if (firebaseToken.isNotBlank()) session.setPushToken(firebaseToken.trim())
+    }
+
+    /** Whether a push is the chat's, for an app that takes pushes of its own: the `data` of a `RemoteMessage`. */
+    @JvmStatic public fun isFellixPush(data: Map<String, String>): Boolean = ChatPush.isOurs(data)
+
+    /**
+     * Shows a push that came while the app was open, which Firebase leaves to the app. Call it from `onMessageReceived`,
+     * on any thread. False, and nothing happens, when the push is not the chat's.
+     */
+    @JvmStatic
+    public fun showPush(data: Map<String, String>, title: String?, body: String?): Boolean {
+        if (!ChatPush.isOurs(data)) return false
+        Handler(Looper.getMainLooper()).post { session?.showPush(data, title, body) }
+        return true
+    }
+
+    /**
+     * Opens the conversation of the notification the person pressed. Call it with the activity's intent, in `onCreate` when
+     * there is no saved state, and in `onNewIntent`. False, and nothing happens, when the intent is not the chat's.
+     */
+    @JvmStatic
+    public fun handlePush(context: Context, intent: Intent?): Boolean {
+        val session = configured()
+        session.present(context, ChatPush.take(intent) ?: return false)
+        return true
+    }
 
     @JvmStatic
     public fun dismiss() {

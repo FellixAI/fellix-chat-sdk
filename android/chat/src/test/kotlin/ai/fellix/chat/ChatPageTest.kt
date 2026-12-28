@@ -1,5 +1,8 @@
 package ai.fellix.chat
 
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Looper
 import android.util.Base64
@@ -99,6 +102,61 @@ class ChatPageTest {
     fun aKeyThatIsNoKeyIsRefused() {
         assertTrue(ChatPage.isKey("wc_pk_AZaz09-_"))
         for (key in listOf("", "a b", "k&x=1", "ключ")) assertFalse(key, ChatPage.isKey(key))
+    }
+
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private val notifications get() = context.getSystemService(NotificationManager::class.java)
+
+    @Test
+    fun thePageHearsThePushTokenAtItsStartAndWhenItChanges() {
+        val session = ChatSession(ApplicationProvider.getApplicationContext(), "wc_pk_1", FellixOptions(preloads = false)) {}
+        val told = mutableListOf<JSONObject>()
+        session.onCommand = { told.add(it) }
+        session.setPushToken("one")
+        assertTrue(told.isEmpty())
+        session.receive(ChatEvent.Loaded)
+        assertEquals("one", told.single().getJSONObject("push").getString("token"))
+        session.setPushToken("one")
+        session.setPushToken("two")
+        assertEquals(listOf("two"), told.drop(1).map { it.getJSONObject("push").getString("token") })
+        assertEquals("Messages", notifications.getNotificationChannel(ChatPush.CHANNEL).name)
+    }
+
+    @Test
+    fun aConversationOpenedBeforeTheSignInIsOpenedAgainAfterIt() {
+        val session = ChatSession(ApplicationProvider.getApplicationContext(), "wc_pk_1", FellixOptions(preloads = false)) {}
+        val told = mutableListOf<JSONObject>()
+        session.onCommand = { told.add(it) }
+        session.receive(ChatEvent.Loaded)
+        session.go(FellixDestination.Conversation(42))
+        told.clear()
+        session.login(token("""{"sub":"ada"}"""))
+        assertEquals(listOf("identify", "go"), told.map { it.getString("type") })
+        assertEquals(42, told.last().getJSONObject("target").getInt("conversation_id"))
+        told.clear()
+        session.login(token("""{"sub":"ada","exp":2}"""))
+        assertEquals(listOf("identify"), told.map { it.getString("type") })
+    }
+
+    @Test
+    fun aPressedPushOpensItsConversationOnce() {
+        val pressed = Intent().putExtra("fellix", "chat").putExtra("conversation_id", "42")
+        assertEquals(FellixDestination.Conversation(42), ChatPush.take(pressed))
+        assertNull(ChatPush.take(pressed))
+        assertNull(ChatPush.take(null))
+        assertNull(ChatPush.take(Intent().putExtra("conversation_id", "42")))
+        assertNull(ChatPush.take(Intent().putExtra("fellix", "chat").addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)))
+        assertEquals(FellixDestination.Chat, ChatPush.take(Intent().putExtra("fellix", "chat").putExtra("conversation_id", "x")))
+    }
+
+    @Test
+    fun aReplyClearsOnlyTheChatsNotifications() {
+        ChatPush.makeChannel(context, "Messages")
+        val other = androidx.core.app.NotificationCompat.Builder(context, ChatPush.CHANNEL).setSmallIcon(1).build()
+        notifications.notify("fellix-42", 0, other)
+        notifications.notify("orders", 7, other)
+        ChatPush.clear(context)
+        assertEquals(listOf("orders"), notifications.activeNotifications.map { it.tag })
     }
 
     private fun token(claims: String) =

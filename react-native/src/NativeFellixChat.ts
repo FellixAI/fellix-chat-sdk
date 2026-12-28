@@ -17,6 +17,7 @@ export interface Spec extends TurboModule {
   setHandlesLinks(handles: boolean): Promise<void>
   setProvidesUserJwt(provides: boolean): Promise<void>
   answerUserJwt(id: string, userJwt: string | null): Promise<void>
+  setPushToken(token: string): Promise<void>
 
   readonly onUnreadCountChange: CodegenTypes.EventEmitter<{ count: number }>
   readonly onUserJwtNeeded: CodegenTypes.EventEmitter<{ id: string }>

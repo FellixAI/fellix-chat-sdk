@@ -39,10 +39,12 @@
 | `getUnreadConversationCount` | Unread replies, not unread conversations |
 | `new NativeEventEmitter(NativeModules.IntercomEventEmitter)` | **Change this one.** That native module is gone. See below |
 | `setLauncherVisibility`, `setBottomPadding`, `setThemeMode` | The same |
+| `sendTokenToIntercom` | The same. Upload your Apple or Firebase key in Fellix first |
+| `handlePushMessage` | **Change this one.** `FellixChat.handlePush(data)` takes the data of the push the person pressed, and answers whether it was the chat's |
 
 These answer `false` and do nothing. In development each says so once in the console: `setUserHash` (use a token),
-`sendTokenToIntercom` (no push in this version), `setInAppMessageVisibility`, `suppressProactiveContent`,
+`setInAppMessageVisibility`, `suppressProactiveContent`,
 `setMessengerStyleId`, `setLogLevel`, `setAuthTokens`, `presentContent` with a survey or a carousel, and the window events.
 
 These do not exist, so TypeScript finds them for you: `fetchLoggedInUserAttributes`, `fetchHelpCenterCollections`,
-`fetchHelpCenterCollection`, `searchHelpCenter`, `handlePushMessage`.
+`fetchHelpCenterCollection`, `searchHelpCenter`, `handlePushMessage` (see above).

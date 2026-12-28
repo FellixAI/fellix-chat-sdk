@@ -74,9 +74,14 @@ describe('the Intercom names', () => {
     ])
   })
 
+  it('hands over the push token', async () => {
+    await expect(Intercom.sendTokenToIntercom('t')).resolves.toBe(true)
+    expect(native.setPushToken).toHaveBeenCalledWith('t')
+  })
+
   it('answers false for what Fellix does not have, and says so once', async () => {
-    await expect(Intercom.sendTokenToIntercom('t')).resolves.toBe(false)
-    await expect(Intercom.sendTokenToIntercom('t')).resolves.toBe(false)
+    await expect(Intercom.setUserHash('t')).resolves.toBe(false)
+    await expect(Intercom.setUserHash('t')).resolves.toBe(false)
     await expect(Intercom.presentContent(IntercomContent.surveyWithSurveyId('1'))).resolves.toBe(false)
     expect(warn).toHaveBeenCalledTimes(2)
   })

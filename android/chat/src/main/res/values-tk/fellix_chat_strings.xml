@@ -4,5 +4,6 @@
     <string name="fellix_chat_close">Çaty ýap</string>
     <string name="fellix_chat_load_failed">Çaty häzir açyp bilmedik. Birikmäňizi barlap, gaýtadan synanyşyň.</string>
     <string name="fellix_chat_retry">Gaýtadan synanyş</string>
+    <string name="fellix_chat_messages">Habarlar</string>
     <string name="fellix_chat_launcher">Bize ýazyň</string>
 </resources>

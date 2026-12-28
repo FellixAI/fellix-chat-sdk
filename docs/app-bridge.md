@@ -18,7 +18,7 @@ The person's token never stands in the address. It goes over the bridge.
 
 | `type` | Fields | |
 |---|---|---|
-| `boot` | `jwt`, `attributes`, `language`, `scheme`, `open`, `target`, `insets`, `reset` | First, once for each load. `reset`: the person signed out while no page was open |
+| `boot` | `jwt`, `attributes`, `language`, `scheme`, `open`, `target`, `insets`, `push`, `reset` | First, once for each load. `reset`: the person signed out while no page was open |
 | `identify` | `jwt` | |
 | `attributes` | `attributes` | Text, numbers and yes/no only |
 | `context` | `language`, `scheme` | |
@@ -26,11 +26,20 @@ The person's token never stands in the address. It goes over the bridge.
 | `visibility` | `open` | Whether the person sees the chat |
 | `insets` | `top`, `right`, `bottom`, `left` | Android's safe area, in CSS pixels |
 | `go` | `target` | |
+| `push` | `push` | The phone's push token, when the app gives it or it changes |
 | `logout` | | |
 
 `target`: `view` (`chat`, `help`, `schedule`), `conversation_id`, `article_id`, `text`, `button`. The text is put in the message box
 and never sent. With `button`, the key of a chat button, the page presses that button: its message is sent, or `text` in its
 place. A page from before `button` passes over it.
+
+`push`: `provider` (`apns` or `fcm`), `token`, and `sandbox` for an Apple token of a development build. The page registers
+the phone for each session, so whoever is signed in takes its pushes. A page from before `push` passes over it.
+
+## A push
+
+Fellix sends it with the business's own key. Its data holds `fellix: "chat"`, `conversation_id` and `unread_count`, all text.
+On Android it names the notification channel `fellix_chat` and the tag `fellix-<conversation id>`.
 
 ## From the page to the app
 

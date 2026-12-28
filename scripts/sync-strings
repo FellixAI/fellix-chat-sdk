@@ -6,7 +6,7 @@ usage: scripts/sync-strings [--widget <path to fellix-frontend/apps/widget>] [--
 import argparse, glob, json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KEYS = {'close': 'close', 'load_failed': 'loadFailed', 'retry': 'retry'}
+KEYS = {'close': 'close', 'load_failed': 'loadFailed', 'retry': 'retry', 'messages': 'navMessages'}
 SWIFT = 'ios/Sources/FellixChat/ChatStrings.swift'
 
 

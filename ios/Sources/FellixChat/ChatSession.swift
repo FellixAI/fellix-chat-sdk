@@ -21,6 +21,11 @@ final class ChatSession: NSObject {
     private var language: String?
     private(set) var appearance: FellixAppearance
     private var pendingDestination: FellixDestination?
+    /// A conversation opened before anybody signed in. A push starts the app, and the app's token comes later.
+    private var openedEarly: FellixDestination?
+    /// A push opened the app, whose screen is not there yet.
+    private var waitingPush: FellixDestination?
+    private var pushToken: ChatPushToken?
     private var deadline: Task<Void, Never>?
     private var pageBooted = false
     private var launcher: ChatLauncher?
@@ -58,6 +63,9 @@ final class ChatSession: NSObject {
         signIns += 1
         take(jwt)
         send(.identify(jwt))
+        // The page starts over for the person who signed in, and would show their newest conversation.
+        if let openedEarly { land(on: openedEarly) }
+        openedEarly = nil
     }
 
     private func take(_ next: String) {
@@ -90,10 +98,47 @@ final class ChatSession: NSObject {
         attributes = [:]
         moments = []
         pendingDestination = nil
+        openedEarly = nil
+        waitingPush = nil
         unread = 0
         // Kept until a page has heard it: the app may stop before the chat ever loads again, and the last person's
         // conversation must not be there for the next one.
-        if pageBooted { send(.logout) } else { owesReset = true }
+        if pageBooted { return send(.logout) }
+        owesReset = true
+        endPushes()
+    }
+
+    // MARK: Pushes
+
+    func setPushToken(_ token: ChatPushToken) {
+        guard token != pushToken else { return }
+        pushToken = token
+        send(.push(token))
+        endPushes()
+    }
+
+    /// Only the page tells Fellix that the person left, and until then their pushes come to this phone.
+    private func endPushes() {
+        if owesReset, pushToken != nil, !pageBooted { loadWhenActive() }
+    }
+
+    func open(push userInfo: [AnyHashable: Any]) {
+        waitingPush = ChatPush.destination(userInfo)
+        if UIApplication.shared.applicationState == .active { openWaitingPush() }
+    }
+
+    private func openWaitingPush() {
+        guard let destination = waitingPush else { return }
+        waitingPush = nil
+        try? present(destination, from: nil)
+    }
+
+    /// For the tests, which have no Notification Centre.
+    var clearPushes: () -> Void = ChatPush.clearDelivered
+
+    private func shown() {
+        send(.visibility(true))
+        if pushToken != nil { clearPushes() }
     }
 
     func merge(_ given: [String: FellixAttribute]) {
@@ -127,19 +172,19 @@ final class ChatSession: NSObject {
 
     func present(_ destination: FellixDestination, from given: UIViewController?) throws {
         if let screen {
-            land(on: destination)
+            go(to: destination)
             // Asked for again while it closes: it comes back when it has gone.
             if screen.isBeingDismissed { returnsTo = given }
             reopens = screen.isBeingDismissed
             return
         }
         guard let presenter = given ?? Self.topScreen() else { throw FellixChatError.noPresenter }
-        land(on: destination)
+        go(to: destination)
         load()
         let screen = ChatViewController(session: self, words: words)
         screen.overrideUserInterfaceStyle = style
         self.screen = screen
-        send(.visibility(true))
+        shown()
         launcher?.isCovered = true
         presenter.present(screen, animated: true)
     }
@@ -155,6 +200,7 @@ final class ChatSession: NSObject {
 
     func screenClosed() {
         screen = nil
+        openedEarly = nil
         send(.visibility(false))
         launcher?.isCovered = false
         guard reopens else { return }
@@ -163,6 +209,11 @@ final class ChatSession: NSObject {
             guard let self else { return }
             try? self.present(.chat, from: self.returnsTo)
         }
+    }
+
+    func go(to destination: FellixDestination) {
+        if jwt == nil, case .conversation = destination { openedEarly = destination } else { openedEarly = nil }
+        land(on: destination)
     }
 
     private func land(on destination: FellixDestination) {
@@ -278,7 +329,7 @@ final class ChatSession: NSObject {
         let destination = pendingDestination
         pendingDestination = nil
         run(.boot(jwt: jwt, attributes: attributes, language: tag, scheme: scheme, open: isPresented,
-                  destination: destination, reset: owesReset))
+                  destination: destination, push: pushToken, reset: owesReset))
         pageBooted = true
         owesReset = false
         for moment in moments { run(.track(id: moment.id, name: moment.name)) }
@@ -333,7 +384,9 @@ final class ChatSession: NSObject {
             preloadsOnFront = false
             load()
         }
-        if isPresented { send(.visibility(true)) }
+        endPushes()
+        if isPresented { shown() }
+        openWaitingPush()
     }
 
     @objc private func leftFront() {

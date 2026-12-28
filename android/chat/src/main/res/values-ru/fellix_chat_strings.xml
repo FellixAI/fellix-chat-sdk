@@ -4,5 +4,6 @@
     <string name="fellix_chat_close">Закрыть чат</string>
     <string name="fellix_chat_load_failed">Не удалось открыть чат. Проверьте подключение и попробуйте ещё раз.</string>
     <string name="fellix_chat_retry">Повторить</string>
+    <string name="fellix_chat_messages">Сообщения</string>
     <string name="fellix_chat_launcher">Напишите нам</string>
 </resources>

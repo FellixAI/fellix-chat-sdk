@@ -143,6 +143,34 @@ public enum FellixChat {
         try configured().present(destination, from: presenter)
     }
 
+    /// The phone's token, as `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)` gives it. Give it on each
+    /// start: replies then reach the person as a push while the app is closed. Upload your Apple key in Fellix first.
+    public static func setPushToken(_ deviceToken: Data) throws {
+        try configured().setPushToken(.apple(deviceToken.map { String(format: "%02x", $0) }.joined()))
+    }
+
+    /// The same for an app that takes its pushes through Firebase: the token of `Messaging.messaging().token`.
+    public static func setPushToken(firebase token: String) throws {
+        let token = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !token.isEmpty { try configured().setPushToken(.firebase(token)) }
+    }
+
+    /// For React Native: either token as text. Apple's is hex.
+    static func setPushToken(text: String) throws {
+        if let token = ChatPushToken(text: text) { try configured().setPushToken(token) }
+    }
+
+    /// Whether a push is the chat's, for an app that takes pushes of its own.
+    nonisolated public static func isFellixPush(_ userInfo: [AnyHashable: Any]) -> Bool { ChatPush.isOurs(userInfo) }
+
+    /// Opens the conversation of the push the person pressed. False, and nothing happens, when the push is not the chat's.
+    @discardableResult
+    public static func handlePush(_ userInfo: [AnyHashable: Any]) throws -> Bool {
+        guard ChatPush.isOurs(userInfo) else { return false }
+        try configured().open(push: userInfo)
+        return true
+    }
+
     public static func dismiss(animated: Bool = true) { session?.dismiss(animated: animated) }
 
     /// Shows or hides a round chat button above every screen. Hidden until this asks for it.

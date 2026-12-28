@@ -134,4 +134,9 @@ RCT_EXPORT_MODULE(FellixChat)
   [self run:^(RNFellixChatAdapter *adapter, NSError **error) { [adapter answerUserJwt:id userJwt:userJwt]; } resolve:resolve reject:reject];
 }
 
+- (void)setPushToken:(NSString *)token resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  [self run:^(RNFellixChatAdapter *adapter, NSError **error) { [adapter setPushToken:token error:error]; } resolve:resolve reject:reject];
+}
+
 @end

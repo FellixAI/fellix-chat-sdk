@@ -53,6 +53,7 @@ internal object ChatCommand {
         destination: FellixDestination?,
         insets: ChatInsets,
         reset: Boolean,
+        pushToken: String? = null,
     ): JSONObject =
         JSONObject().put("type", "boot").put("attributes", scalars(attributes)).put("language", language).put("open", open)
             .put("insets", insets.json())
@@ -60,6 +61,7 @@ internal object ChatCommand {
                 if (jwt != null) put("jwt", jwt)
                 if (scheme != null) put("scheme", scheme)
                 if (destination != null) put("target", target(destination))
+                if (pushToken != null) put("push", ChatPush.command(pushToken))
                 if (reset) put("reset", true)
             }
 
@@ -77,6 +79,8 @@ internal object ChatCommand {
     fun insets(insets: ChatInsets): JSONObject = JSONObject().put("type", "insets").put("insets", insets.json())
 
     fun go(destination: FellixDestination): JSONObject = JSONObject().put("type", "go").put("target", target(destination))
+
+    fun push(token: String): JSONObject = JSONObject().put("type", "push").put("push", ChatPush.command(token))
 
     fun logout(): JSONObject = JSONObject().put("type", "logout")
 

@@ -32,6 +32,24 @@ describe('FellixChat', () => {
     expect(native.present).not.toHaveBeenCalled()
   })
 
+  it('opens the conversation of a pressed push, and leaves other pushes alone', async () => {
+    expect(await FellixChat.handlePush({ fellix: 'chat', conversation_id: '42', unread_count: '1' })).toBe(true)
+    expect(await FellixChat.handlePush({ fellix: 'chat' })).toBe(true)
+    expect(native.present.mock.calls.flat()).toEqual([{ view: 'conversation', id: 42 }, { view: 'chat' }])
+
+    for (const other of [undefined, null, {}, { conversation_id: '42' }, { fellix: 'staff' }]) {
+      expect(FellixChat.isFellixPush(other)).toBe(false)
+      expect(await FellixChat.handlePush(other)).toBe(false)
+    }
+    expect(native.present).toHaveBeenCalledTimes(2)
+  })
+
+  it('hands over a push token, and passes over an empty one', async () => {
+    await FellixChat.setPushToken(' token ')
+    await FellixChat.setPushToken('')
+    expect(native.setPushToken.mock.calls).toEqual([['token']])
+  })
+
   it('names the native refusals and calls the rest unknown', async () => {
     native.login.mockRejectedValueOnce(Object.assign(new Error('Call configure first.'), { code: 'not_configured' }))
     await expect(FellixChat.login('x')).rejects.toEqual(new FellixChatError('not_configured', 'Call configure first.'))

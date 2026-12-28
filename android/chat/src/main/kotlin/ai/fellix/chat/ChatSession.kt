@@ -61,6 +61,10 @@ internal class ChatSession(
     private var appLocale: Locale? = null
     private var pageBooted = false
     private var pendingDestination: FellixDestination? = null
+
+    /** A conversation opened before anybody signed in. A push starts the app, and the app's token comes later. */
+    private var openedEarly: FellixDestination? = null
+    private var pushToken: String? = null
     private var insets = ChatInsets()
     private var screen: ChatActivity? = null
 
@@ -91,6 +95,9 @@ internal class ChatSession(
         signIns++
         take(token)
         send(ChatCommand.identify(token))
+        // The page starts over for the person who signed in, and would show their newest conversation.
+        openedEarly?.let(::land)
+        openedEarly = null
     }
 
     private fun take(next: String) {
@@ -127,10 +134,28 @@ internal class ChatSession(
         attributes.clear()
         moments.clear()
         pendingDestination = null
+        openedEarly = null
         unread = 0
         // Kept until a page has heard it: the app may stop before the chat ever loads again, and the last person's
         // conversation must not be there for the next one.
-        if (pageBooted) send(ChatCommand.logout()) else owesReset = true
+        if (pageBooted) return send(ChatCommand.logout())
+        owesReset = true
+        preload()
+    }
+
+    fun setPushToken(token: String) {
+        if (token == pushToken) return
+        pushToken = token
+        ChatPush.makeChannel(application, words.getString(R.string.fellix_chat_messages))
+        send(ChatCommand.push(token))
+        preload()
+    }
+
+    /** While the person has the chat open, the reply is there already. */
+    fun showPush(data: Map<String, String>, title: String?, body: String?) {
+        if (screen?.isShown == true) return
+        ChatPush.makeChannel(application, words.getString(R.string.fellix_chat_messages))
+        ChatPush.show(application, data, title, body)
     }
 
     fun merge(given: Map<String, Any?>) {
@@ -183,7 +208,7 @@ internal class ChatSession(
 
     fun present(context: Context, destination: FellixDestination) {
         (context as? Activity)?.let(::follow)
-        land(destination)
+        go(destination)
         load()
         // The screen that is closing takes a while to go; a new one opens over it.
         if (isPresented) return
@@ -204,12 +229,15 @@ internal class ChatSession(
 
     /** The screen that was replaced stops after the new one has started, and must not hide it. */
     fun screenShown(activity: ChatActivity, visible: Boolean) {
-        if (screen === activity) send(ChatCommand.visibility(visible))
+        if (screen !== activity) return
+        send(ChatCommand.visibility(visible))
+        if (visible) ChatPush.clear(application)
     }
 
     fun screenClosed(activity: ChatActivity) {
         if (screen !== activity) return
         screen = null
+        openedEarly = null
         (webView?.context as? MutableContextWrapper)?.baseContext = application
     }
 
@@ -217,6 +245,11 @@ internal class ChatSession(
         if (insets == next) return
         insets = next
         send(ChatCommand.insets(next))
+    }
+
+    fun go(destination: FellixDestination) {
+        openedEarly = destination.takeIf { jwt == null && it is FellixDestination.Conversation }
+        land(destination)
     }
 
     private fun land(destination: FellixDestination) {
@@ -232,9 +265,12 @@ internal class ChatSession(
      * started in the background, for a push or a job, loads nothing.
      */
     fun preload() {
-        if (!options.preloads || loading != Loading.IDLE) return
-        main.removeCallbacks(loadEarly)
-        main.postDelayed(loadEarly, PRELOAD_DELAY_MS)
+        // Only the page tells Fellix that the person left, and until then their pushes come to this phone.
+        val endsPushes = pushToken != null && owesReset
+        if (endsPushes && loading == Loading.FAILED || (endsPushes || options.preloads) && loading == Loading.IDLE) {
+            main.removeCallbacks(loadEarly)
+            main.postDelayed(loadEarly, PRELOAD_DELAY_MS)
+        }
     }
 
     private fun isInFront(): Boolean {
@@ -337,7 +373,7 @@ internal class ChatSession(
         if (loading == Loading.FAILED) return
         val destination = pendingDestination
         pendingDestination = null
-        run(ChatCommand.boot(jwt, attributes, tag, scheme, screen?.isShown == true, destination, insets, owesReset))
+        run(ChatCommand.boot(jwt, attributes, tag, scheme, screen?.isShown == true, destination, insets, owesReset, pushToken))
         pageBooted = true
         owesReset = false
         for (moment in moments) run(ChatCommand.track(moment.id, moment.name))
