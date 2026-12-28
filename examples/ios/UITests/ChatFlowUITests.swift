@@ -17,6 +17,8 @@ final class ChatFlowUITests: XCTestCase {
         app.launchEnvironment = ["FELLIX_KEY": key, "FELLIX_HOST": host ?? environment["FELLIX_HOST"] ?? "", "FELLIX_LANGUAGE": language]
         app.launchEnvironment["FELLIX_JWT"] = environment["FELLIX_JWT"]
         app.launchEnvironment["FELLIX_BUTTON"] = button
+        app.launchEnvironment["FELLIX_PUSH_TOKEN"] = environment["FELLIX_PUSH_TOKEN"]
+        app.launchEnvironment["FELLIX_CONVERSATION"] = environment["FELLIX_CONVERSATION"]
         app.launch()
     }
 
@@ -55,6 +57,36 @@ final class ChatFlowUITests: XCTestCase {
 
         app.webViews.buttons["Close chat"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Write a message"].waitForExistence(timeout: 5))
+    }
+
+    /// The person has two conversations. FELLIX_CONVERSATION is the older one, and FELLIX_CONVERSATION_TEXT its last reply.
+    func testAPressedPushOpensItsConversationWhereverTheAppIs() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let reply = environment["FELLIX_CONVERSATION_TEXT"], environment["FELLIX_JWT"] != nil else { throw XCTSkip("FELLIX_CONVERSATION names no conversation") }
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let said = app.webViews.staticTexts[reply]
+        try launch()
+        app.buttons["Allow pushes"].tap()
+        let allow = springboard.alerts.buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        app.buttons["Sign in"].tap()
+
+        for closed in [false, true] {
+            app.buttons["Take a push"].tap()
+            if closed { app.terminate() } else { XCUIDevice.shared.press(.home) }
+            let banner = springboard.descendants(matching: .any)["NotificationShortLookView"].firstMatch
+            XCTAssertTrue(banner.waitForExistence(timeout: 15), closed ? "closed" : "behind")
+            banner.tap()
+            XCTAssertTrue(said.waitForExistence(timeout: 40), closed ? "closed" : "behind")
+            // The app signs the person in after the chat has opened, and the conversation stays.
+            sleep(8)
+            XCTAssertTrue(said.exists, closed ? "closed" : "behind")
+            keep(closed ? "push-closed" : "push-behind")
+            app.webViews.buttons["Close chat"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["Take a push"].waitForExistence(timeout: 5))
+        }
+        app.buttons["Sign out"].tap()
+        sleep(5)
     }
 
     func testTheHelpCentreOpensAndTheChatIsWarmTheSecondTime() throws {

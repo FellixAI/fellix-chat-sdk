@@ -22,6 +22,10 @@ targets:
         NSPhotoLibraryAddUsageDescription: Save a picture from the chat.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+    entitlements:
+      path: FellixChatExample.entitlements
+      properties:
+        aps-environment: development
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: ai.fellix.chat.example
       SWIFT_VERSION: "5.0"
