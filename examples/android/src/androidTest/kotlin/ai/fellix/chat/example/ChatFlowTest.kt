@@ -10,6 +10,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import java.io.File
 import java.util.regex.Pattern
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -31,8 +32,12 @@ class ChatFlowTest {
     @Before
     fun open() {
         assumeTrue("fellix.key names no channel", BuildConfig.FELLIX_KEY.isNotEmpty())
+        start()
+    }
+
+    private fun start(extras: String = "") {
         val screen = other?.let { "$it/.MainActivity" } ?: "${instrumentation.targetContext.packageName}/.ExampleActivity"
-        device.executeShellCommand("am start -W -f 0x10008000 -n $screen")
+        device.executeShellCommand("am start -W -f 0x10008000 -n $screen $extras")
         find(button("Chat"), 40)
     }
 
@@ -136,6 +141,50 @@ class ChatFlowTest {
         find(button("Chat")).click()
         find(box, 40)
         keep("renewed")
+    }
+
+    /**
+     * Needs `-e fellix.button`, the key of a chat button of this channel, and `-e fellix.button.message`, its message. With
+     * `-e fellix.button.question` it also waits for the button's question. An underscore stands for a space.
+     */
+    @Test
+    fun aChatButtonSendsItsMessageAndAnUnknownKeySendsNothing() {
+        val given = InstrumentationRegistry.getArguments()
+        val key = given.getString("fellix.button")
+        assumeTrue("fellix.button names no chat button", key != null && other == null)
+        val said = bubble(given.getString("fellix.button.message")!!.replace('_', ' '))
+        fun press() {
+            find(button("Press a chat button")).click()
+            find(box, 40)
+            Thread.sleep(3000)
+        }
+        fun leave() {
+            find(close).click()
+            find(button("Press a chat button"))
+        }
+
+        // A sign-out makes a new visitor: the last run's conversation would count here.
+        start("--es fellix.button no-such-button")
+        find(button("Sign out"), 40).click()
+        press()
+        keep("unknown-key")
+        assertEquals("an unknown key sent a message", 0, device.findObjects(said).size)
+        leave()
+
+        start("--es fellix.button $key")
+        press()
+        find(said, 40)
+        keep("button-sent")
+        assertEquals(1, device.findObjects(said).size)
+        given.getString("fellix.button.question")?.let {
+            find(bubble(it.replace('_', ' ')), 40)
+            keep("button-asked")
+            leave()
+            press()
+            keep("button-again")
+            assertEquals("a second press sent the message again while its question waits", 1, device.findObjects(said).size)
+        }
+        leave()
     }
 
     @Test
