@@ -41,6 +41,17 @@ publishing {
             groupId = "ai.fellix"
             artifactId = "chat"
             version = sdkVersion
+            pom {
+                name = "Fellix Chat"
+                description = "The Fellix chat inside your Android app."
+                url = "https://docs.fellix.ai"
+                licenses {
+                    license {
+                        name = "MIT"
+                        url = "https://opensource.org/license/mit"
+                    }
+                }
+            }
             afterEvaluate { from(components["release"]) }
         }
     }

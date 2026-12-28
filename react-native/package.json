@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "The Fellix chat inside your React Native app.",
   "homepage": "https://docs.fellix.ai",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "author": "Fellix",
   "type": "commonjs",
   "main": "./lib/index.js",

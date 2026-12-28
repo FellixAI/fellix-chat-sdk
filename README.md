@@ -112,3 +112,7 @@ jwt.sign({ sub: user.id, email: user.email, name: user.name }, process.env.FELLI
 - `examples/`: one app for each, with UI tests.
 - `docs/app-bridge.md`: what the packages and the chat page say to each other.
 - `scripts/sync-strings`: takes the few native words from the widget's 17 languages.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

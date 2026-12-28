@@ -8,6 +8,7 @@ const path = require('path')
 const root = path.resolve(__dirname, '..', '..')
 const here = path.resolve(__dirname, '..')
 const COPIES = [
+  ['LICENSE', 'LICENSE'],
   ['ios/Sources/FellixChat', 'ios/core'],
   ['android/chat/src/main', 'android/core'],
   ['android/chat/consumer-rules.pro', 'android/consumer-rules.pro'],
