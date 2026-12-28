@@ -1,0 +1,47 @@
+plugins {
+    id("com.android.library")
+    `maven-publish`
+}
+
+val sdkVersion = providers.gradleProperty("fellix.version").get()
+
+android {
+    namespace = "ai.fellix.chat"
+    compileSdk = 36
+    defaultConfig {
+        minSdk = 24
+        consumerProguardFiles("consumer-rules.pro")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "SDK_VERSION", "\"$sdkVersion\"")
+    }
+    buildFeatures { buildConfig = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    resourcePrefix = "fellix_chat_"
+    testOptions { unitTests.isIncludeAndroidResources = true }
+    publishing { singleVariant("release") { withSourcesJar() } }
+}
+
+kotlin { explicitApi() }
+
+dependencies {
+    implementation("androidx.activity:activity:1.10.1")
+    implementation("androidx.core:core:1.16.0")
+    implementation("androidx.webkit:webkit:1.14.0")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.17")
+    testImplementation("androidx.test:core:1.6.1")
+}
+
+publishing {
+    publications {
+        register<MavenPublication>("release") {
+            groupId = "ai.fellix"
+            artifactId = "chat"
+            version = sdkVersion
+            afterEvaluate { from(components["release"]) }
+        }
+    }
+}

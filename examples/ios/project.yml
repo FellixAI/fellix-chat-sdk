@@ -1,0 +1,44 @@
+name: FellixChatExample
+options:
+  bundleIdPrefix: ai.fellix.chat
+  deploymentTarget:
+    iOS: "15.0"
+packages:
+  FellixChat:
+    path: ../..
+targets:
+  FellixChatExample:
+    type: application
+    platform: iOS
+    sources: Sources
+    dependencies:
+      - package: FellixChat
+    info:
+      path: Info.plist
+      properties:
+        UILaunchScreen: {}
+        CFBundleLocalizations: [en, tr]
+        NSCameraUsageDescription: Take a photo to send in the chat.
+        NSPhotoLibraryAddUsageDescription: Save a picture from the chat.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: ai.fellix.chat.example
+      SWIFT_VERSION: "5.0"
+      GENERATE_INFOPLIST_FILE: false
+  FellixChatExampleUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: UITests
+    dependencies:
+      - target: FellixChatExample
+    settings:
+      GENERATE_INFOPLIST_FILE: true
+      SWIFT_VERSION: "5.0"
+schemes:
+  FellixChatExample:
+    build:
+      targets:
+        FellixChatExample: all
+    test:
+      targets: [FellixChatExampleUITests]

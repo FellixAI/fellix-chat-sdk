@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/sync-strings from the Fellix widget's copy. Do not edit. -->
+<resources>
+    <string name="fellix_chat_close">Çaty ýap</string>
+    <string name="fellix_chat_load_failed">Çaty häzir açyp bilmedik. Birikmäňizi barlap, gaýtadan synanyşyň.</string>
+    <string name="fellix_chat_retry">Gaýtadan synanyş</string>
+    <string name="fellix_chat_launcher">Bize ýazyň</string>
+</resources>

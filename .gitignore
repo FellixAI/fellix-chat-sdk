@@ -1,0 +1,13 @@
+.DS_Store
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcodeproj
+node_modules/
+build/
+.gradle/
+local.properties
+.idea/
+lib/
+*.tgz

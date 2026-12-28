@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/sync-strings from the Fellix widget's copy. Do not edit. -->
+<resources>
+    <string name="fellix_chat_close">Cerrar el chat</string>
+    <string name="fellix_chat_load_failed">No hemos podido abrir el chat ahora mismo. Compruebe su conexión e inténtelo de nuevo.</string>
+    <string name="fellix_chat_retry">Reintentar</string>
+    <string name="fellix_chat_launcher">Escríbanos</string>
+</resources>

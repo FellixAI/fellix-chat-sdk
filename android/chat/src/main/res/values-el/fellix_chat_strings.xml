@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/sync-strings from the Fellix widget's copy. Do not edit. -->
+<resources>
+    <string name="fellix_chat_close">Κλείσιμο συνομιλίας</string>
+    <string name="fellix_chat_load_failed">Δεν μπορέσαμε να ανοίξουμε τη συνομιλία αυτή τη στιγμή. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.</string>
+    <string name="fellix_chat_retry">Δοκιμάστε ξανά</string>
+    <string name="fellix_chat_launcher">Γράψτε μας</string>
+</resources>

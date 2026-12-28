@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/sync-strings from the Fellix widget's copy. Do not edit. -->
+<resources>
+    <string name="fellix_chat_close">Chatni yopish</string>
+    <string name="fellix_chat_load_failed">Chatni hozir ocholmadik. Ulanishingizni tekshiring va qayta urinib koʻring.</string>
+    <string name="fellix_chat_retry">Qayta urinish</string>
+    <string name="fellix_chat_launcher">Bizga yozing</string>
+</resources>
