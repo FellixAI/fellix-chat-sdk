@@ -47,6 +47,9 @@ final class ChatFlowUITests: XCTestCase {
         keep("keyboard")
         XCTAssertLessThanOrEqual(box.frame.maxY, app.keyboards.firstMatch.frame.minY + 1, "the keyboard covers the message box")
         app.webViews.buttons["Send"].firstMatch.tap()
+        // The box holds the same words as a text of its own until they are sent.
+        let emptied = NSPredicate { [box] _, _ in box.stringValue != "My card does not scan" }
+        wait(for: [expectation(for: emptied, evaluatedWith: nil)], timeout: 15)
         XCTAssertTrue(app.webViews.staticTexts["My card does not scan"].waitForExistence(timeout: 15))
         keep("sent")
 
@@ -140,7 +143,6 @@ final class ChatFlowUITests: XCTestCase {
         let said = app.webViews.staticTexts.matching(NSPredicate(format: "label == %@", message))
         func open(_ button: String) {
             app.buttons[button].tap()
-            allowLocalNetwork()
             XCTAssertTrue(box.waitForExistence(timeout: 30))
             sleep(3)
         }
@@ -151,6 +153,7 @@ final class ChatFlowUITests: XCTestCase {
 
         // A sign-out makes a new visitor: the last run's conversation would count here.
         try launch(button: "no-such-button")
+        allowLocalNetwork()
         app.buttons["Sign out"].tap()
         open("Press a chat button")
         keep("unknown-key")

@@ -64,6 +64,8 @@ final class ChatPageTests: XCTestCase {
         XCTAssertTrue(ChatPage.isFrom("http", "macs-macbook.local", 3103, host))
         XCTAssertFalse(ChatPage.isFrom("http", "other.local", 3103, host))
         XCTAssertFalse(ChatPage.isFrom("http", "macs-macbook.local", 0, host))
+        XCTAssertTrue(ChatPage.isFrom("http", "[::1]", 3103, URL(string: "http://[::1]:3103")!))
+        XCTAssertFalse(ChatPage.isFrom("http", "", 3103, host))
         XCTAssertTrue(ChatPage.isFrom("https", "widget.fellix.ai", 0, URL(string: "https://widget.fellix.ai")!))
     }
 
