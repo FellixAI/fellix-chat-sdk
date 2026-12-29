@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Button, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Appearance, Button, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { FellixChat } from '@fellix/react-native'
 import Intercom from '@fellix/react-native/intercom'
 import { CONVERSATION, HOST, JWT, KEY } from './settings'
@@ -14,6 +14,7 @@ const refused = (jwt: string) => jwt.replace(/[^.]+$/, (signature) => [...signat
 export default function App() {
   const [unread, setUnread] = useState(0)
   const [launcher, setLauncher] = useState(false)
+  const [dark, setDark] = useState(false)
   const [said, setSaid] = useState('Starting')
 
   useEffect(() => {
@@ -49,6 +50,10 @@ export default function App() {
       {run('Sign out', () => FellixChat.logout())}
       {run('Send attributes', () => FellixChat.setAttributes({ plan: 'pro', seats: 3, trial: false }))}
       {run('Intercom compose', () => Intercom.presentMessageComposer('From the old name'))}
+      {run('Dark look', async () => {
+        setDark(!dark)
+        Appearance.setColorScheme(dark ? 'unspecified' : 'dark')
+      })}
       {run('Launcher', () => {
         setLauncher(!launcher)
         return FellixChat.setLauncherVisible(!launcher)

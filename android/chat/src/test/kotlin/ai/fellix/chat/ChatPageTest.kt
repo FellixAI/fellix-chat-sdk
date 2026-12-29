@@ -2,11 +2,16 @@ package ai.fellix.chat
 
 import android.app.Activity
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Looper
 import android.util.Base64
+import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -143,6 +148,34 @@ class ChatPageTest {
         app.pause().resume()
         assertEquals(listOf("tr light", "tr dark", "en-US light"), said)
         session.launcher.remove()
+    }
+
+    /** React Native's screen is one of these: it stays the same object when the look changes. */
+    @Test
+    fun theLauncherChangesItsColoursOnAScreenThatHandlesTheLookItself() {
+        val name = ComponentName(context, Activity::class.java)
+        shadowOf(context.packageManager).addOrUpdateActivity(ActivityInfo().apply {
+            packageName = name.packageName
+            this.name = name.className
+            configChanges = ActivityInfo.CONFIG_UI_MODE
+        })
+        val launcher = ChatLauncher(ApplicationProvider.getApplicationContext(), { "Chat with us" }, {}, {})
+        val screen = Robolectric.buildActivity(Activity::class.java).setup()
+        launcher.setVisible(true)
+        val found = ArrayList<View>()
+        screen.get().window.decorView.findViewsWithText(found, "Chat with us", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+        val button = found.single()
+        fun ground() = (button.background as GradientDrawable).color!!.defaultColor
+
+        assertEquals(Color.rgb(23, 23, 23), ground())
+        for ((look, expected) in listOf("night" to Color.WHITE, "notnight" to Color.rgb(23, 23, 23))) {
+            RuntimeEnvironment.setQualifiers("+$look")
+            screen.configurationChange(context.resources.configuration)
+            button.viewTreeObserver.dispatchOnPreDraw()
+            assertTrue("the screen was made again", button.isAttachedToWindow)
+            assertEquals(look, expected, ground())
+        }
+        launcher.remove()
     }
 
     @Test

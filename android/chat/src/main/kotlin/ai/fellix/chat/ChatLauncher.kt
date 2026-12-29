@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.TextView
@@ -33,6 +34,13 @@ internal class ChatLauncher(
     private var holder: FrameLayout? = null
     private var count: TextView? = null
     private var button: ImageButton? = null
+    private var paintedDark: Boolean? = null
+
+    /** A screen that handles the look itself, as React Native's does, is not made again and tells its views nothing. It only draws. */
+    private val beforeDraw = ViewTreeObserver.OnPreDrawListener {
+        paint()
+        true
+    }
 
     init {
         application.registerActivityLifecycleCallbacks(this)
@@ -85,6 +93,16 @@ internal class ChatLauncher(
         holder = null
         count = null
         button = null
+        paintedDark = null
+    }
+
+    private fun paint() {
+        val button = button ?: return
+        val dark = button.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        if (dark == paintedDark) return
+        paintedDark = dark
+        (button.background as GradientDrawable).setColor(if (dark) Color.WHITE else Color.rgb(23, 23, 23))
+        button.setColorFilter(if (dark) Color.rgb(23, 23, 23) else Color.WHITE)
     }
 
     private fun attach(activity: Activity) {
@@ -92,14 +110,9 @@ internal class ChatLauncher(
         val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
         val density = activity.resources.displayMetrics.density
         fun px(dp: Int) = (dp * density).roundToInt()
-        val dark = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val button = ImageButton(activity).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(if (dark) Color.WHITE else Color.rgb(23, 23, 23))
-            }
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL }
             setImageResource(R.drawable.fellix_chat_bubble)
-            setColorFilter(if (dark) Color.rgb(23, 23, 23) else Color.WHITE)
             elevation = px(6).toFloat()
             setOnClickListener { onTap(activity) }
         }
@@ -121,6 +134,11 @@ internal class ChatLauncher(
             // Room for the shadow, which the app's own content would cut at the edge of this view.
             clipToPadding = false
             setPadding(px(12), px(12), px(12), px(16))
+            // The app may take this view away with its whole content, and only then is the window's observer still at hand.
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) = view.viewTreeObserver.addOnPreDrawListener(beforeDraw)
+                override fun onViewDetachedFromWindow(view: View) = view.viewTreeObserver.removeOnPreDrawListener(beforeDraw)
+            })
             addView(button, FrameLayout.LayoutParams(px(56), px(56), Gravity.BOTTOM or Gravity.START))
             addView(count, FrameLayout.LayoutParams(WRAP_CONTENT, px(20), Gravity.TOP or Gravity.END))
         }
@@ -138,6 +156,7 @@ internal class ChatLauncher(
         this.button = button
         this.count = count
         this.holder = holder
+        paint()
         describe()
         holder.post { ViewCompat.requestApplyInsets(holder) }
     }
