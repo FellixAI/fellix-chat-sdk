@@ -420,9 +420,9 @@ internal class ChatSession(
         get() = preferences.getString("signout.$key", null)
         set(value) = preferences.edit().putString("signout.$key", value).apply()
 
-    /** The app's own language, which the app may have set apart from the phone's. */
+    /** The app's own language, which the app may have set apart from the phone's. The chat's screen keeps the one it opened with. */
     val tag: String
-        get() = language ?: (appLocale ?: (screen ?: application).resources.configuration.locales[0]).toLanguageTag()
+        get() = language ?: (appLocale ?: application.resources.configuration.locales[0]).toLanguageTag()
 
     private val words: Context
         get() = application.createConfigurationContext(Configuration().apply {
