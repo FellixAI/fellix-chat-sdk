@@ -38,6 +38,7 @@ the phone for each session, so whoever is signed in takes its pushes. A page fro
 
 `sign_out`: the app's own name for its last sign-out. The page gives it back in `signed_out` once the server knows. Until then
 the app keeps the name, loads the page on each start and sends the name in `boot`.
+A name the page has not met before is a sign-out it never heard, so it forgets the thread then, as with `reset`.
 
 ## A push
 
