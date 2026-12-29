@@ -165,6 +165,22 @@ final class FellixChatTests: XCTestCase {
         XCTAssertFalse(defaults.bool(forKey: "ai.fellix.chat.reset.wc_pk_1"))
     }
 
+    @MainActor
+    func testASignOutIsOwedUntilThePageSaysTheServerKnows() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "fellix.tests"))
+        defaults.removePersistentDomain(forName: "fellix.tests")
+        let session = ChatSession(key: "wc_pk_1", options: FellixOptions(preloads: false), defaults: defaults)
+        var cleared = 0
+        session.clearPushes = { cleared += 1 }
+        session.receive(.loaded)
+        session.logout()
+        XCTAssertEqual(cleared, 1)
+        XCTAssertFalse(defaults.bool(forKey: "ai.fellix.chat.reset.wc_pk_1"))
+        XCTAssertTrue(defaults.bool(forKey: "ai.fellix.chat.signout.wc_pk_1"))
+        session.receive(try XCTUnwrap(ChatEvent(json: #"{"type":"signed_out"}"#)))
+        XCTAssertFalse(defaults.bool(forKey: "ai.fellix.chat.signout.wc_pk_1"))
+    }
+
     private func token(_ claims: [String: Any]) throws -> String {
         let text = try JSONSerialization.data(withJSONObject: claims).base64EncodedString()
         return "h.\(text.replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")).s"

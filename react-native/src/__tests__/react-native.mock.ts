@@ -23,6 +23,7 @@ export const native = {
   setProvidesUserJwt: jest.fn(async () => {}),
   answerUserJwt: jest.fn(async () => {}),
   setPushToken: jest.fn(async () => {}),
+  showPush: jest.fn(async () => true),
   onUserJwtNeeded: emitter('jwt'),
   onUnreadCountChange: emitter('unread'),
   onLink: emitter('link'),

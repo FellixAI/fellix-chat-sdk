@@ -117,6 +117,11 @@ class FellixChatModule(private val context: ReactApplicationContext) : NativeFel
 
     override fun setPushToken(token: String, promise: Promise) = run(promise) { FellixChat.setPushToken(token) }
 
+    override fun showPush(data: ReadableMap, title: String?, body: String?, promise: Promise) {
+        val given = data.toHashMap().mapNotNull { (name, value) -> (value as? String)?.let { name to it } }.toMap()
+        promise.resolve(FellixChat.showPush(given, title, body))
+    }
+
     private fun appearance(name: String?) = when (name) {
         "light" -> FellixAppearance.LIGHT
         "dark" -> FellixAppearance.DARK

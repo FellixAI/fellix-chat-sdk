@@ -139,4 +139,9 @@ RCT_EXPORT_MODULE(FellixChat)
   [self run:^(RNFellixChatAdapter *adapter, NSError **error) { [adapter setPushToken:token error:error]; } resolve:resolve reject:reject];
 }
 
+- (void)showPush:(NSDictionary *)data title:(NSString *)title body:(NSString *)body resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  resolve(@NO);
+}
+
 @end

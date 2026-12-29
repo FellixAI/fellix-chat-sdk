@@ -4,3 +4,5 @@ export const KEY = ''
 export const HOST = ''
 /** A token your server signed, to try signing in. */
 export const JWT = ''
+/** The id of a conversation of that person, which a pressed push opens. */
+export const CONVERSATION = ''

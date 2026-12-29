@@ -68,8 +68,9 @@ internal object ChatPush {
         val press = PendingIntent.getActivity(context, (TAG_PREFIX + conversation).hashCode(), intent, flags)
         val app = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
         val meta = app.metaData ?: Bundle.EMPTY
+        // Android 8.0 cannot draw an adaptive icon in its status bar, and the phone's whole interface stops.
         val builder = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(meta.getInt(FIREBASE_ICON).takeIf { it != 0 } ?: app.icon.takeIf { it != 0 } ?: R.drawable.fellix_chat_bubble)
+            .setSmallIcon(meta.getInt(FIREBASE_ICON).takeIf { it != 0 } ?: app.icon.takeIf { it != 0 && Build.VERSION.SDK_INT != Build.VERSION_CODES.O } ?: R.drawable.fellix_chat_bubble)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))

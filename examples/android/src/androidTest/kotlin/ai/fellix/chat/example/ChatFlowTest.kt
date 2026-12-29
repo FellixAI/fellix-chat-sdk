@@ -147,6 +147,38 @@ class ChatFlowTest {
         keep("signed-in-again")
     }
 
+    /**
+     * Needs `-Pfellix.jwt` of a person with two conversations. `-Pfellix.conversation` is the older one, and
+     * `-Pfellix.conversation.text` its last reply.
+     */
+    @Test
+    fun aPressedPushOpensItsConversation() {
+        val conversation = BuildConfig.FELLIX_CONVERSATION
+        need("fellix.conversation names no conversation", conversation.isNotEmpty() && BuildConfig.FELLIX_JWT.isNotEmpty() && other == null)
+        val said = bubble(BuildConfig.FELLIX_CONVERSATION_TEXT)
+        find(button("Allow pushes")).click()
+        device.wait(Until.findObject(button("Allow")), 3000)?.click()
+        find(button("Sign in")).click()
+
+        find(button("Take a push")).click()
+        device.pressHome()
+        device.openNotification()
+        find(By.text("A reply waits for you")).click()
+        find(said, 40)
+        keep("push-open")
+        find(close).click()
+
+        // Firebase starts the app this way when a push it showed itself is pressed. The test shares the
+        // app's process, so the page is loaded already; a cold start is driven by hand.
+        device.executeShellCommand(
+            "am start -W -f 0x10008000 -n ${instrumentation.targetContext.packageName}/.ExampleActivity --es fellix chat --es conversation_id $conversation")
+        find(said, 40)
+        keep("push-started")
+        find(close).click()
+        find(button("Sign out")).click()
+        Thread.sleep(5000)
+    }
+
     @Test
     fun anAppWithANewerTokenIsAskedForIt() {
         need("fellix.jwt names nobody", BuildConfig.FELLIX_JWT.isNotEmpty())

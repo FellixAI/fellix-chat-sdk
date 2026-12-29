@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Button, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { FellixChat } from '@fellix/react-native'
 import Intercom from '@fellix/react-native/intercom'
-import { HOST, JWT, KEY } from './settings'
+import { CONVERSATION, HOST, JWT, KEY } from './settings'
 
 const ready = FellixChat.configure(KEY, HOST ? { host: HOST } : {})
 
@@ -38,6 +38,12 @@ export default function App() {
       {run('Write a message', () => FellixChat.presentComposer('My card does not scan'))}
       {run('Press a chat button', () => FellixChat.presentChatButton('talk-to-us'))}
       {run('Wrong id', () => FellixChat.presentArticle('abc'))}
+      {run('Give a push token', () => FellixChat.setPushToken('example-token-react-native'))}
+      {run('Press a push', async () => {
+        const ours = await FellixChat.handlePush({ fellix: 'chat', conversation_id: CONVERSATION })
+        const other = await FellixChat.handlePush({ title: 'Of the app itself' })
+        if (!ours || other) throw Object.assign(new Error(), { code: `ours ${ours}, other ${other}` })
+      })}
       {run('Sign in', () => FellixChat.login(JWT))}
       {run('Sign in with a refused token', () => FellixChat.login(refused(JWT)))}
       {run('Sign out', () => FellixChat.logout())}

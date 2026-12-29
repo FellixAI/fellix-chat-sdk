@@ -87,7 +87,7 @@ Call it on the main thread, except `isFellixPush` and `showPush`. The package ad
 | `getUnreadCount()`, `onUnreadCountChange` | `unreadCount`, `unreadCountDidChange` | `unreadCount`, `addUnreadListener` |
 | `onLink` | `onLink` | `linkHandler` |
 | `setPushToken(token)` | `setPushToken(deviceToken)`, `setPushToken(firebase:)` | `setPushToken(firebaseToken)` |
-| `isFellixPush(data)`, `handlePush(data)` | `isFellixPush(userInfo)`, `handlePush(userInfo)` | `isFellixPush(data)`, `showPush(data, title, body)`, `handlePush(context, intent)` |
+| `isFellixPush(data)`, `handlePush(data)`, `showPush(data, title, body)` (Android) | `isFellixPush(userInfo)`, `handlePush(userInfo)` | `isFellixPush(data)`, `showPush(data, title, body)`, `handlePush(context, intent)` |
 | `setLauncherVisible`, `setLauncherBottomPadding` | the same | the same |
 | `setLanguage`, `setAppearance` | the same | the same |
 
@@ -110,7 +110,8 @@ comes from your app.
 4. Give a pressed push to `handlePush`. It opens the conversation. It answers `false` for a push that is not the chat's.
 
 The phone is registered when the chat loads. With `preloads` off, that is the first time the person opens it. After `logout`
-the phone takes no more pushes of that person.
+the phone takes no more pushes of that person, and those it already shows are gone. When the phone is offline at that
+moment, the package ends them on a later start.
 
 **React Native**, here with `@react-native-firebase/messaging`:
 
@@ -119,6 +120,12 @@ await FellixChat.setPushToken(await messaging().getToken())
 messaging().onTokenRefresh((token) => FellixChat.setPushToken(token))
 messaging().onNotificationOpenedApp((message) => FellixChat.handlePush(message.data))
 messaging().getInitialNotification().then((message) => FellixChat.handlePush(message?.data))
+```
+
+On Android, Firebase shows nothing while your app is open. `showPush` does, unless the person has the chat open:
+
+```ts
+messaging().onMessage((message) => FellixChat.showPush(message.data, message.notification?.title, message.notification?.body))
 ```
 
 On iOS, `setPushToken` takes Apple's own token too, as `getDevicePushTokenAsync` of `expo-notifications` gives it.
@@ -131,19 +138,28 @@ func application(_ application: UIApplication, didRegisterForRemoteNotifications
 }
 
 // UNUserNotificationCenterDelegate
-func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-    _ = try? await FellixChat.handlePush(response.notification.request.content.userInfo)
+nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                        withCompletionHandler done: @escaping () -> Void) {
+    MainActor.assumeIsolated { _ = try? FellixChat.handlePush(response.notification.request.content.userInfo) }
+    done()
 }
 
-func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-    let reading = await FellixChat.isPresented && FellixChat.isFellixPush(notification.request.content.userInfo)
-    return reading ? [] : [.banner, .sound]
+nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                        withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+    let reading = MainActor.assumeIsolated {
+        FellixChat.isPresented && FellixChat.isFellixPush(notification.request.content.userInfo)
+    }
+    done(reading ? [] : [.banner, .sound])
 }
 ```
 
-**Android**, in your `FirebaseMessagingService` and your first activity:
+**Android**, in your `Application`, your `FirebaseMessagingService` and your first activity:
 
 ```kotlin
+// Application, after `configure`
+FirebaseMessaging.getInstance().token.addOnSuccessListener { token -> FellixChat.setPushToken(token) }
+
+// FirebaseMessagingService
 override fun onNewToken(token: String) {
     Handler(Looper.getMainLooper()).post { FellixChat.setPushToken(token) }
 }
@@ -153,6 +169,7 @@ override fun onMessageReceived(message: RemoteMessage) {
     if (FellixChat.showPush(message.data, message.notification?.title, message.notification?.body)) return
 }
 
+// Your first activity
 override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     if (savedInstanceState == null) FellixChat.handlePush(this, intent)

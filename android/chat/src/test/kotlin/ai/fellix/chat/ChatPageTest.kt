@@ -159,6 +159,21 @@ class ChatPageTest {
         assertEquals(listOf("orders"), notifications.activeNotifications.map { it.tag })
     }
 
+    @Test
+    fun aSignOutIsOwedUntilThePageSaysTheServerKnowsAndTakesTheNotificationsAlong() {
+        val kept = context.getSharedPreferences("ai.fellix.chat", Context.MODE_PRIVATE)
+        val session = ChatSession(ApplicationProvider.getApplicationContext(), "wc_pk_1", FellixOptions(preloads = false)) {}
+        session.setPushToken("one")
+        session.receive(ChatEvent.Loaded)
+        ChatPush.show(context, mapOf("fellix" to "chat", "conversation_id" to "42"), "Acme", "Hello")
+        session.logout()
+        assertEquals(0, notifications.activeNotifications.size)
+        assertFalse(kept.getBoolean("reset.wc_pk_1", false))
+        assertTrue(kept.getBoolean("signout.wc_pk_1", false))
+        session.receive(ChatEvent.read("""{"type":"signed_out"}""")!!)
+        assertFalse(kept.getBoolean("signout.wc_pk_1", false))
+    }
+
     private fun token(claims: String) =
         "h." + Base64.encodeToString(claims.toByteArray(), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP) + ".s"
 

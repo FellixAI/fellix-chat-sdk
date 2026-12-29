@@ -145,6 +145,13 @@ export const FellixChat = {
   /** Whether a push is the chat's, for an app that takes pushes of its own. `data` is the push's own data. */
   isFellixPush: (data: FellixPushData): boolean => data?.fellix === 'chat',
 
+  /**
+   * For Android, where Firebase gives your app a push that comes while it is open and shows nothing. This shows it, unless
+   * the person has the chat open. False when the push is not the chat's, and always on iOS, which shows pushes itself.
+   */
+  showPush: async (data: FellixPushData, title?: string | null, body?: string | null): Promise<boolean> =>
+    data?.fellix === 'chat' && call(() => Native.showPush(data, title ?? null, body ?? null)),
+
   /** Opens the conversation of the push the person pressed. False, and nothing happens, when the push is not the chat's. */
   handlePush: async (data: FellixPushData): Promise<boolean> => {
     if (data?.fellix !== 'chat') return false

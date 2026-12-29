@@ -54,6 +54,7 @@ origin only.
 | `close` | | The person pressed the close button. One press can say it twice |
 | `token_needed` | | The server refused the person's token, as it does once it ran out. The app answers with `identify`, with the same token when it has no other |
 | `tracked` | `id` | |
+| `signed_out` | | The server knows of every sign-out on this phone. Until then the app loads the page on its next start |
 | `file` | `name`, `mime`, `text` | A calendar file for the app to open or share |
 
 A link leaves the web view: the app may take it (`onLink`), and otherwise the system opens `http`, `https`, `mailto`, `tel`

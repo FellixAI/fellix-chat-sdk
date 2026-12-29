@@ -6,7 +6,12 @@ import ai.fellix.chat.FellixOptions
 import ai.fellix.chat.FellixUnreadListener
 import android.app.Activity
 import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -19,8 +24,16 @@ class ExampleApplication : Application() {
         if (BuildConfig.FELLIX_KEY.isEmpty()) return
         FellixChat.configure(this, BuildConfig.FELLIX_KEY, options)
         FellixChat.setUserJwtProvider { it.onUserJwt(BuildConfig.FELLIX_JWT.ifEmpty { null }) }
+        // An app takes it from Firebase.
+        if (BuildConfig.FELLIX_PUSH_TOKEN.isNotEmpty()) FellixChat.setPushToken(BuildConfig.FELLIX_PUSH_TOKEN)
+        // An app that asks its server for the token has it a little later than its first screen.
+        if (signedIn) Handler(Looper.getMainLooper()).postDelayed({ FellixChat.login(BuildConfig.FELLIX_JWT) }, 4000)
     }
 }
+
+private var Context.signedIn: Boolean
+    get() = getSharedPreferences("example", Context.MODE_PRIVATE).getBoolean("signedIn", false)
+    set(value) = getSharedPreferences("example", Context.MODE_PRIVATE).edit().putBoolean("signedIn", value).apply()
 
 class ExampleActivity : Activity() {
     private lateinit var unread: TextView
@@ -51,13 +64,27 @@ class ExampleActivity : Activity() {
         button("Book") { FellixChat.present(this, FellixDestination.Booking) }
         button("Write a message") { FellixChat.present(this, FellixDestination.Composer("My card does not scan")) }
         button("Press a chat button") { FellixChat.present(this, FellixDestination.Button(intent.getStringExtra("fellix.button") ?: BuildConfig.FELLIX_BUTTON.ifEmpty { "talk-to-us" })) }
-        button("Sign in") { FellixChat.login(BuildConfig.FELLIX_JWT) }
+        button("Allow pushes") {
+            if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+        // What an app's FirebaseMessagingService does while the app is open.
+        button("Take a push") {
+            val data = mapOf("fellix" to "chat", "conversation_id" to BuildConfig.FELLIX_CONVERSATION, "unread_count" to "1")
+            FellixChat.showPush(data, "Acme", "A reply waits for you")
+        }
+        button("Sign in") {
+            FellixChat.login(BuildConfig.FELLIX_JWT)
+            signedIn = true
+        }
         button("Sign in with a refused token") {
             // The same person, with a signature the server refuses, as it refuses a token that ran out.
             val (named, signature) = BuildConfig.FELLIX_JWT.let { it.substringBeforeLast('.') to it.substringAfterLast('.') }
             FellixChat.login("$named.${signature.reversed()}")
         }
-        button("Sign out") { FellixChat.logout() }
+        button("Sign out") {
+            FellixChat.logout()
+            signedIn = false
+        }
         button("Send attributes") { FellixChat.setAttributes(mapOf("plan" to "pro", "seats" to 3)) }
         button("Track order_placed") { FellixChat.track("order_placed") }
         button("Launcher") {
@@ -70,6 +97,12 @@ class ExampleActivity : Activity() {
         list.addView(problem)
         setContentView(ScrollView(this).apply { addView(list) })
         FellixChat.addUnreadListener(listener)
+        if (state == null) FellixChat.handlePush(this, intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        FellixChat.handlePush(this, intent)
     }
 
     override fun onDestroy() {

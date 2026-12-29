@@ -44,6 +44,13 @@ describe('FellixChat', () => {
     expect(native.present).toHaveBeenCalledTimes(2)
   })
 
+  it('shows a push of the chat, and no other', async () => {
+    const data = { fellix: 'chat', conversation_id: '42' }
+    expect(await FellixChat.showPush(data, 'Acme')).toBe(true)
+    expect(await FellixChat.showPush({ order: '1' }, 'Shop', 'Sent')).toBe(false)
+    expect(native.showPush.mock.calls).toEqual([[data, 'Acme', null]])
+  })
+
   it('hands over a push token, and passes over an empty one', async () => {
     await FellixChat.setPushToken(' token ')
     await FellixChat.setPushToken('')

@@ -68,6 +68,9 @@ internal class ChatSession(
     private var insets = ChatInsets()
     private var screen: ChatActivity? = null
 
+    /** A new screen was asked for and is not there yet. */
+    private var opening = false
+
     val launcher = ChatLauncher(application, { words.getString(R.string.fellix_chat_launcher) }, ::appShown) { present(it, FellixDestination.Chat) }
     var appearance: FellixAppearance = options.appearance
         private set
@@ -136,6 +139,8 @@ internal class ChatSession(
         pendingDestination = null
         openedEarly = null
         unread = 0
+        ChatPush.clear(application)
+        owesSignOut = true
         // Kept until a page has heard it: the app may stop before the chat ever loads again, and the last person's
         // conversation must not be there for the next one.
         if (pageBooted) return send(ChatCommand.logout())
@@ -212,6 +217,7 @@ internal class ChatSession(
         load()
         // The screen that is closing takes a while to go; a new one opens over it.
         if (isPresented) return
+        opening = true
         val intent = Intent(context, ChatActivity::class.java)
         if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
@@ -223,6 +229,7 @@ internal class ChatSession(
 
     fun screenOpened(activity: ChatActivity) {
         screen = activity
+        opening = false
         // Reached after the system restored the activity in a new process, where nothing was loaded yet.
         load()
     }
@@ -237,7 +244,7 @@ internal class ChatSession(
     fun screenClosed(activity: ChatActivity) {
         if (screen !== activity) return
         screen = null
-        openedEarly = null
+        if (!opening) openedEarly = null
         (webView?.context as? MutableContextWrapper)?.baseContext = application
     }
 
@@ -266,7 +273,7 @@ internal class ChatSession(
      */
     fun preload() {
         // Only the page tells Fellix that the person left, and until then their pushes come to this phone.
-        val endsPushes = pushToken != null && owesReset
+        val endsPushes = pushToken != null && (owesReset || owesSignOut)
         if (endsPushes && loading == Loading.FAILED || (endsPushes || options.preloads) && loading == Loading.IDLE) {
             main.removeCallbacks(loadEarly)
             main.postDelayed(loadEarly, PRELOAD_DELAY_MS)
@@ -364,6 +371,7 @@ internal class ChatSession(
             }
             is ChatEvent.Unread -> unread = event.count
             ChatEvent.Close -> dismiss()
+            ChatEvent.SignedOut -> owesSignOut = false
             is ChatEvent.Tracked -> moments.removeAll { it.id == event.id }
             is ChatEvent.File -> screen?.share(event)
         }
@@ -393,9 +401,18 @@ internal class ChatSession(
 
     fun sendContext() = send(ChatCommand.context(tag, scheme))
 
+    /** The next page must forget the thread it kept. */
     private var owesReset: Boolean
         get() = preferences.getBoolean("reset.$key", false)
-        set(value) = preferences.edit().apply { if (value) putBoolean("reset.$key", true) else remove("reset.$key") }.apply()
+        set(value) = keep("reset.$key", value)
+
+    /** The server may not know of a sign-out yet. The page says when it does. */
+    private var owesSignOut: Boolean
+        get() = preferences.getBoolean("signout.$key", false)
+        set(value) = keep("signout.$key", value)
+
+    private fun keep(name: String, value: Boolean) =
+        preferences.edit().apply { if (value) putBoolean(name, true) else remove(name) }.apply()
 
     /** The app's own language, which the app may have set apart from the phone's. */
     val tag: String

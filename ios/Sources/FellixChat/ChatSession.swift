@@ -101,6 +101,8 @@ final class ChatSession: NSObject {
         openedEarly = nil
         waitingPush = nil
         unread = 0
+        clearPushes()
+        owesSignOut = true
         // Kept until a page has heard it: the app may stop before the chat ever loads again, and the last person's
         // conversation must not be there for the next one.
         if pageBooted { return send(.logout) }
@@ -119,7 +121,7 @@ final class ChatSession: NSObject {
 
     /// Only the page tells Fellix that the person left, and until then their pushes come to this phone.
     private func endPushes() {
-        if owesReset, pushToken != nil, !pageBooted { loadWhenActive() }
+        if owesReset || owesSignOut, pushToken != nil, !pageBooted { loadWhenActive() }
     }
 
     func open(push userInfo: [AnyHashable: Any]) {
@@ -138,7 +140,7 @@ final class ChatSession: NSObject {
 
     private func shown() {
         send(.visibility(true))
-        if pushToken != nil { clearPushes() }
+        clearPushes()
     }
 
     func merge(_ given: [String: FellixAttribute]) {
@@ -200,14 +202,14 @@ final class ChatSession: NSObject {
 
     func screenClosed() {
         screen = nil
-        openedEarly = nil
+        if !reopens { openedEarly = nil }
         send(.visibility(false))
         launcher?.isCovered = false
         guard reopens else { return }
         reopens = false
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            try? self.present(.chat, from: self.returnsTo)
+            try? self.present(self.openedEarly ?? .chat, from: self.returnsTo)
         }
     }
 
@@ -319,6 +321,7 @@ final class ChatSession: NSObject {
         case let .unread(count): unread = count
         // One press can say it twice.
         case .close: if screen?.isBeingDismissed == false { dismiss(animated: true) }
+        case .signedOut: owesSignOut = false
         case let .tracked(id): moments.removeAll { $0.id == id }
         case let .file(name, text): screen?.share(name: name, text: text)
         }
@@ -350,9 +353,23 @@ final class ChatSession: NSObject {
 
     private func sendContext() { send(.context(language: tag, scheme: scheme)) }
 
+    /// The next page must forget the thread it kept.
     private var owesReset: Bool {
-        get { defaults.bool(forKey: "ai.fellix.chat.reset.\(key)") }
-        set { newValue ? defaults.set(true, forKey: "ai.fellix.chat.reset.\(key)") : defaults.removeObject(forKey: "ai.fellix.chat.reset.\(key)") }
+        get { owes("reset") }
+        set { setOwes("reset", newValue) }
+    }
+
+    /// The server may not know of a sign-out yet. The page says when it does.
+    private var owesSignOut: Bool {
+        get { owes("signout") }
+        set { setOwes("signout", newValue) }
+    }
+
+    private func owes(_ what: String) -> Bool { defaults.bool(forKey: "ai.fellix.chat.\(what).\(key)") }
+
+    private func setOwes(_ what: String, _ value: Bool) {
+        let name = "ai.fellix.chat.\(what).\(key)"
+        value ? defaults.set(true, forKey: name) : defaults.removeObject(forKey: name)
     }
 
     // MARK: Language and look

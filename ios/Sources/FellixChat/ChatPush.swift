@@ -68,6 +68,8 @@ enum ChatPush {
 
     /// What the person now reads in the chat need not wait in Notification Centre.
     static func clearDelivered() {
+        // A test bundle without an app has no Notification Centre, and asking for it ends the process.
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return }
         let center = UNUserNotificationCenter.current()
         center.getDeliveredNotifications { delivered in
             let read = delivered.filter { isOurs($0.request.content.userInfo) }.map(\.request.identifier)
