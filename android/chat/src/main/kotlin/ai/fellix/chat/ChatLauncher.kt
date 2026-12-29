@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.TextView
@@ -33,6 +34,13 @@ internal class ChatLauncher(
     private var holder: FrameLayout? = null
     private var count: TextView? = null
     private var button: ImageButton? = null
+    private var paintedDark: Boolean? = null
+
+    /** A screen that handles the look itself, as React Native's does, is not made again and tells its views nothing. It only draws. */
+    private val beforeDraw = ViewTreeObserver.OnPreDrawListener {
+        paint()
+        true
+    }
 
     init {
         application.registerActivityLifecycleCallbacks(this)
@@ -81,10 +89,23 @@ internal class ChatLauncher(
     override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
 
     private fun detach() {
-        holder?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        holder?.let {
+            it.viewTreeObserver.removeOnPreDrawListener(beforeDraw)
+            (it.parent as? ViewGroup)?.removeView(it)
+        }
         holder = null
         count = null
         button = null
+        paintedDark = null
+    }
+
+    private fun paint() {
+        val button = button ?: return
+        val dark = button.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        if (dark == paintedDark) return
+        paintedDark = dark
+        (button.background as GradientDrawable).setColor(if (dark) Color.WHITE else Color.rgb(23, 23, 23))
+        button.setColorFilter(if (dark) Color.rgb(23, 23, 23) else Color.WHITE)
     }
 
     private fun attach(activity: Activity) {
@@ -92,14 +113,9 @@ internal class ChatLauncher(
         val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
         val density = activity.resources.displayMetrics.density
         fun px(dp: Int) = (dp * density).roundToInt()
-        val dark = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val button = ImageButton(activity).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(if (dark) Color.WHITE else Color.rgb(23, 23, 23))
-            }
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL }
             setImageResource(R.drawable.fellix_chat_bubble)
-            setColorFilter(if (dark) Color.rgb(23, 23, 23) else Color.WHITE)
             elevation = px(6).toFloat()
             setOnClickListener { onTap(activity) }
         }
@@ -138,6 +154,8 @@ internal class ChatLauncher(
         this.button = button
         this.count = count
         this.holder = holder
+        paint()
+        holder.viewTreeObserver.addOnPreDrawListener(beforeDraw)
         describe()
         holder.post { ViewCompat.requestApplyInsets(holder) }
     }
