@@ -199,8 +199,9 @@ Before you turn it on:
 
 - The chat then opens in these apps only. It stops on your websites and on its booking page.
 - An app that a person has not updated since you added this version of the package does not open the chat.
-- Google checks 10,000 proofs a day for one project. An app of an anonymous visitor sends one at each start of the chat. A
-  signed-in person's app sends one a week. If you need more, ask Google for a higher limit in Play Console first.
+- Google checks 10,000 proofs a day for one project. An app of an anonymous visitor sends one when it starts a new chat,
+  not when it opens the chat again. A signed-in person's app sends one a week. If you need more, ask Google for a higher
+  limit in Play Console first.
 
 A person whose app cannot be confirmed reads that in the chat, with a button to try again.
 

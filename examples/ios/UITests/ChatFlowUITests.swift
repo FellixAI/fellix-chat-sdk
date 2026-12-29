@@ -192,7 +192,8 @@ final class ChatFlowUITests: XCTestCase {
         keep("signed-in-again")
     }
 
-    /// On a channel that opens in verified apps only, the second start needs no new proof.
+    /// The chat opens at the second start too. On a channel that opens in verified apps only, look at the server's log to see
+    /// that the second start sent a ticket and no proof: this test cannot tell.
     func testASignedInPersonsNextStartOpensTheChat() throws {
         guard ProcessInfo.processInfo.environment["FELLIX_JWT"] != nil else { throw XCTSkip("FELLIX_JWT names nobody") }
         try launch()
