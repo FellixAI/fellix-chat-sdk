@@ -206,6 +206,8 @@ Before you turn it on:
 - After 20 refused proofs in an hour from one address, Fellix asks Google no more for the anonymous visitors of that Android
   app there. A signed-in person is counted alone. So one stranger cannot use up your limit, but anonymous visitors on the same
   network wait.
+- After 5,000 refused proofs of anonymous visitors in a day, all your Android apps together, the chat opens on Android only for
+  signed-in people and for chats that are open already, until the day has passed.
 
 A person whose app cannot be confirmed reads that in the chat, with a button to try again.
 
