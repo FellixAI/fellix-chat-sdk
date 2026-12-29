@@ -22,8 +22,9 @@ build)
   [ -n "$key" ] || die "gpg has no secret key for $key_id"
   rm -rf "$out"
   mkdir -p "$out"
-  copy=$(mktemp -d)/sdk
-  trap 'git worktree remove --force "$copy"' EXIT
+  tmp=$(mktemp -d)
+  copy=$tmp/sdk
+  trap 'git worktree remove --force "$copy" 2>/dev/null || true; rm -rf "$tmp"' EXIT
   git worktree add --quiet --detach "$copy" "$head"
   (cd "$copy/react-native" && npm ci --no-audit --no-fund --silent && npm pack --silent --pack-destination "$out" >/dev/null)
   FELLIX_SIGNING_KEY=$key FELLIX_SIGNING_PASSWORD=$password \
