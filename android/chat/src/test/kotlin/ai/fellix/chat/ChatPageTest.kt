@@ -206,6 +206,36 @@ class ChatPageTest {
     }
 
     @Test
+    fun anAppThatCannotHandOverItsIntentsFindsThePressWaiting() {
+        val app = shadowOf(context as android.app.Application)
+        app.grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val launcher = ComponentName(context, "ai.fellix.chat.test.Launcher")
+        shadowOf(context.packageManager).run {
+            addActivityIfNotPresent(launcher)
+            addIntentFilterForActivity(launcher, android.content.IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        }
+        ChatPush.makeChannel(context, "Messages")
+        ChatPush.holdsPresses = true
+        try {
+            ChatPush.show(context, mapOf("fellix" to "chat", "conversation_id" to "42"), "Acme", "A reply")
+            notifications.activeNotifications.single().notification.contentIntent.send()
+            val press = app.nextStartedActivity
+            assertEquals(PressActivity::class.java.name, press.component?.className)
+            assertTrue(Robolectric.buildActivity(PressActivity::class.java, press).create().get().isFinishing)
+            assertEquals(launcher, app.nextStartedActivity.component)
+            assertEquals("42", ChatPush.pressed?.getStringExtra("conversation_id"))
+            ChatSession(ApplicationProvider.getApplicationContext(), "wc_pk_1", FellixOptions(preloads = false)) {}.logout()
+            assertNull("the next person gets no press of the last one", ChatPush.pressed)
+            ChatPush.pressed = press
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(11))
+            assertNull("an old press opens nothing", ChatPush.pressed)
+        } finally {
+            ChatPush.holdsPresses = false
+            ChatPush.pressed = null
+        }
+    }
+
+    @Test
     fun aReplyClearsOnlyTheChatsNotifications() {
         ChatPush.makeChannel(context, "Messages")
         val other = androidx.core.app.NotificationCompat.Builder(context, ChatPush.CHANNEL).setSmallIcon(1).build()

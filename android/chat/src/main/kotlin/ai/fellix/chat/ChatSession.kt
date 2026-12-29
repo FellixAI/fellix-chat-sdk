@@ -135,6 +135,7 @@ internal class ChatSession(
     }
 
     fun logout() {
+        ChatPush.pressed = null
         jwt = null
         signIns++
         attributes.clear()

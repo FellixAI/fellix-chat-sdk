@@ -1,5 +1,6 @@
 package ai.fellix.chat.reactnative
 
+import ai.fellix.chat.ChatPush
 import ai.fellix.chat.FellixAppearance
 import ai.fellix.chat.FellixChat
 import ai.fellix.chat.FellixChatException
@@ -11,6 +12,7 @@ import ai.fellix.chat.FellixUserJwtCallback
 import ai.fellix.chat.FellixUserJwtProvider
 import android.app.Application
 import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReadableMap
@@ -33,8 +35,32 @@ class FellixChatModule(private val context: ReactApplicationContext) : NativeFel
         emitOnUserJwtNeeded(Arguments.createMap().apply { putString("id", id) })
     }
 
+    private val front = object : LifecycleEventListener {
+        override fun onHostResume() = openPressed()
+        override fun onHostPause() = Unit
+        override fun onHostDestroy() = Unit
+    }
+
+    init {
+        ChatPush.holdsPresses = true
+        context.addLifecycleEventListener(front)
+    }
+
+    /** The app's push library knows its own notifications only, so nobody hands over a press on one that [showPush] made. */
+    private fun openPressed() {
+        val activity = context.currentActivity ?: return
+        val pressed = ChatPush.pressed ?: return
+        try {
+            FellixChat.handlePush(activity, pressed)
+            ChatPush.pressed = null
+        } catch (_: FellixChatException) {
+            // Not configured yet: `configure` asks again.
+        }
+    }
+
     /** The JavaScript side went away, as it does on a reload. The chat itself stays. */
     override fun invalidate() {
+        context.removeLifecycleEventListener(front)
         UiThreadUtil.runOnUiThread {
             FellixChat.removeUnreadListener(unread)
             if (FellixChat.linkHandler === links) FellixChat.linkHandler = null
@@ -64,6 +90,7 @@ class FellixChatModule(private val context: ReactApplicationContext) : NativeFel
         )
         FellixChat.addUnreadListener(unread)
         context.currentActivity?.let(FellixChat::activityResumed)
+        openPressed()
     }
 
     override fun login(userJwt: String, promise: Promise) = run(promise) { FellixChat.login(userJwt) }

@@ -123,7 +123,8 @@ messaging().onNotificationOpenedApp((message) => FellixChat.handlePush(message.d
 messaging().getInitialNotification().then((message) => FellixChat.handlePush(message?.data))
 ```
 
-On Android, Firebase shows nothing while your app is open. `showPush` does, unless the person has the chat open:
+On Android, Firebase shows nothing while your app is open. `showPush` does, unless the person has the chat open. A press on
+it opens the conversation by itself, once your app has called `configure`:
 
 ```ts
 messaging().onMessage((message) => FellixChat.showPush(message.data, message.notification?.title, message.notification?.body))

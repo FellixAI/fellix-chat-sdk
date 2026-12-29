@@ -164,7 +164,7 @@ class ChatFlowTest {
     @Test
     fun aPressedPushOpensItsConversation() {
         val conversation = BuildConfig.FELLIX_CONVERSATION
-        need("fellix.conversation names no conversation", conversation.isNotEmpty() && BuildConfig.FELLIX_JWT.isNotEmpty() && other == null)
+        need("fellix.conversation names no conversation", conversation.isNotEmpty() && BuildConfig.FELLIX_JWT.isNotEmpty())
         val said = bubble(BuildConfig.FELLIX_CONVERSATION_TEXT)
         find(button("Allow pushes")).click()
         device.wait(Until.findObject(button("Allow")), 3000)?.click()
@@ -177,6 +177,28 @@ class ChatFlowTest {
         find(said, 40)
         keep("push-open")
         close().click()
+
+        if (other != null) {
+            find(button("Take a push")).click()
+            device.openNotification()
+            find(By.text("A reply waits for you")).click()
+            find(said, 40)
+            keep("push-front")
+            close().click()
+
+            // The app is gone when the person presses.
+            find(button("Take a push")).click()
+            device.pressHome()
+            Thread.sleep(2000)
+            device.executeShellCommand("am kill $other")
+            assertEquals("the app still runs", "", device.executeShellCommand("pidof $other").trim())
+            device.openNotification()
+            find(By.text("A reply waits for you")).click()
+            find(said, 40)
+            keep("push-cold")
+            close().click()
+            return
+        }
 
         // Firebase starts the app this way when a push it showed itself is pressed. The test shares the
         // app's process, so the page is loaded already; a cold start is driven by hand.

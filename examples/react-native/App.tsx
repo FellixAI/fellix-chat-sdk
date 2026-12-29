@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Appearance, Button, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Appearance, Button, PermissionsAndroid, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { FellixChat } from '@fellix/react-native'
 import Intercom from '@fellix/react-native/intercom'
 import { CONVERSATION, HOST, JWT, KEY } from './settings'
@@ -40,6 +40,11 @@ export default function App() {
       {run('Press a chat button', () => FellixChat.presentChatButton('talk-to-us'))}
       {run('Wrong id', () => FellixChat.presentArticle('abc'))}
       {run('Give a push token', () => FellixChat.setPushToken('example-token-react-native'))}
+      {Platform.OS === 'android' && run('Allow pushes', () => PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS'))}
+      {Platform.OS === 'android' && run('Take a push', async () => {
+        const data = { fellix: 'chat', conversation_id: CONVERSATION, unread_count: '1' }
+        if (!(await FellixChat.showPush(data, 'Acme', 'A reply waits for you'))) throw Object.assign(new Error(), { code: 'not shown' })
+      })}
       {run('Press a push', async () => {
         const ours = await FellixChat.handlePush({ fellix: 'chat', conversation_id: CONVERSATION })
         const other = await FellixChat.handlePush({ title: 'Of the app itself' })

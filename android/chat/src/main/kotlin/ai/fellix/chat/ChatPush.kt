@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import org.json.JSONObject
@@ -22,6 +23,19 @@ internal object ChatPush {
     private const val CONVERSATION = "conversation_id"
     private const val FIREBASE_ICON = "com.google.firebase.messaging.default_notification_icon"
     private const val FIREBASE_COLOR = "com.google.firebase.messaging.default_notification_color"
+
+    /** Whether [PressActivity] takes the presses. */
+    var holdsPresses = false
+
+    /** The press that waits for the app. One that waited behind a sign-in screen for long opens nothing any more. */
+    var pressed: Intent? = null
+        get() = field.takeIf { SystemClock.elapsedRealtime() - pressedAt < PRESS_LIFE_MS }
+        set(value) {
+            field = value
+            pressedAt = SystemClock.elapsedRealtime()
+        }
+    private var pressedAt = 0L
+    private const val PRESS_LIFE_MS = 10 * 60_000L
 
     fun isOurs(data: Map<String, String>): Boolean = data[MARK] == "chat"
 
@@ -62,7 +76,8 @@ internal object ChatPush {
         val notifications = NotificationManagerCompat.from(context)
         if (!notifications.areNotificationsEnabled()) return
         val conversation = data[CONVERSATION].orEmpty()
-        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+        val intent = if (holdsPresses) Intent(context, PressActivity::class.java) else launch
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(MARK, "chat").putExtra(CONVERSATION, conversation)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val press = PendingIntent.getActivity(context, (TAG_PREFIX + conversation).hashCode(), intent, flags)

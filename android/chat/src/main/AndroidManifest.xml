@@ -10,6 +10,12 @@
             android:launchMode="singleTop"
             android:theme="@style/fellix_chat_theme"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".PressActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
         <provider
             android:name=".ChatFileProvider"
             android:authorities="${applicationId}.fellix.chat.files"
