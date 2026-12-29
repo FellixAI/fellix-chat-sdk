@@ -381,7 +381,7 @@ class ChatFlowTest {
             }
         } finally {
             device.executeShellCommand("cmd uimode night $night")
-            if (other == null) instrumentation.runOnMainSync { FellixChat.setLauncherVisible(false) }
+            if (other == null) instrumentation.runOnMainSync { FellixChat.setLauncherVisible(false) } else device.executeShellCommand("am force-stop $other")
         }
     }
 

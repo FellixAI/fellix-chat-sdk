@@ -89,10 +89,7 @@ internal class ChatLauncher(
     override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
 
     private fun detach() {
-        holder?.let {
-            it.viewTreeObserver.removeOnPreDrawListener(beforeDraw)
-            (it.parent as? ViewGroup)?.removeView(it)
-        }
+        holder?.let { (it.parent as? ViewGroup)?.removeView(it) }
         holder = null
         count = null
         button = null
@@ -137,6 +134,11 @@ internal class ChatLauncher(
             // Room for the shadow, which the app's own content would cut at the edge of this view.
             clipToPadding = false
             setPadding(px(12), px(12), px(12), px(16))
+            // The app may take this view away with its whole content, and only then is the window's observer still at hand.
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) = view.viewTreeObserver.addOnPreDrawListener(beforeDraw)
+                override fun onViewDetachedFromWindow(view: View) = view.viewTreeObserver.removeOnPreDrawListener(beforeDraw)
+            })
             addView(button, FrameLayout.LayoutParams(px(56), px(56), Gravity.BOTTOM or Gravity.START))
             addView(count, FrameLayout.LayoutParams(WRAP_CONTENT, px(20), Gravity.TOP or Gravity.END))
         }
@@ -155,7 +157,6 @@ internal class ChatLauncher(
         this.count = count
         this.holder = holder
         paint()
-        holder.viewTreeObserver.addOnPreDrawListener(beforeDraw)
         describe()
         holder.post { ViewCompat.requestApplyInsets(holder) }
     }
