@@ -10,13 +10,13 @@ The three packages share one version and one commit. A published version cannot 
 4. Push the commit to `main`. The repository must be public now: the packages link to it, and the Swift package installs from it.
 5. Android: `scripts/release upload`, then press Publish on the
    [deployments page](https://central.sonatype.com/publishing/deployments).
-6. React Native: `npm login`, then `npm publish build/release/fellix-react-native-<version>.tgz`.
+6. React Native: `npm login`, or an access token that may write to `@fellixai`, then `npm publish build/release/fellixai-react-native-<version>.tgz`.
 7. iOS: `git tag <version> "$(cat build/release/commit)"`, then `git push origin <version>`.
 
 What the accounts and the machine need, once:
 
 - The namespace `ai.fellix` on Maven Central, verified by a DNS TXT record on `fellix.ai`. The record stays.
-- An npm account that may publish in the organization `fellix`, with two-factor authentication.
+- An npm account that may publish in the organization `fellixai`, with two-factor authentication.
 - The signing key of `support@fellix.ai` in GnuPG. Its password is the Keychain item `fellix-maven-signing`.
 - Its public half on a key server, before the first upload: `gpg --keyserver keyserver.ubuntu.com --send-keys <key id>`.
 - For the upload, a user token from <https://central.sonatype.com/account>, stored as `username:password` in the Keychain item

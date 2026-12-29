@@ -3,7 +3,7 @@
 1. Replace the package, and change the import:
 
    ```ts
-   import Intercom from '@fellix/react-native/intercom'
+   import Intercom from '@fellixai/react-native/intercom'
    ```
 
 2. Start it from JavaScript. Remove Intercom's native setup (`IntercomModule.initialize`, the Expo plugin).

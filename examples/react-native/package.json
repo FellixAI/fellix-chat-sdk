@@ -10,7 +10,7 @@
   "dependencies": {
     "react": "19.3.0",
     "react-native": "0.89.1",
-    "@fellix/react-native": "file:../../react-native"
+    "@fellixai/react-native": "file:../../react-native"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",

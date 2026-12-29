@@ -11,7 +11,7 @@ Pod::Spec.new do |s|
   s.author = package["author"]
   s.platforms = { ios: "15.1" }
   s.swift_version = "5.9"
-  s.source = { http: "https://registry.npmjs.org/@fellix/react-native/-/react-native-#{s.version}.tgz" }
+  s.source = { http: "https://registry.npmjs.org/@fellixai/react-native/-/react-native-#{s.version}.tgz" }
   s.source_files = "ios/**/*.{h,mm,swift}"
   s.private_header_files = "ios/**/*.h"
   s.resource_bundles = { "FellixChatPrivacy" => ["ios/core/PrivacyInfo.xcprivacy"] }

@@ -5,7 +5,7 @@ website. The same person sees the same history in both places.
 
 | Package | For | Needs |
 |---|---|---|
-| `@fellix/react-native` | React Native and Expo (development builds) | React Native 0.80, iOS 15.1, Android 7 |
+| `@fellixai/react-native` | React Native and Expo (development builds) | React Native 0.80, iOS 15.1, Android 7 |
 | `FellixChat` (Swift package) | iOS | iOS 15, Xcode 16 |
 | `ai.fellix:chat` | Android | Android 7 (API 24), Kotlin 2.1 |
 
@@ -17,12 +17,12 @@ that has a list of allowed websites and no allowed app does not open in your app
 ## React Native
 
 ```sh
-npm install @fellix/react-native
+npm install @fellixai/react-native
 cd ios && pod install
 ```
 
 ```ts
-import { FellixChat } from '@fellix/react-native'
+import { FellixChat } from '@fellixai/react-native'
 
 await FellixChat.configure('wc_pk_…')      // once, when the app starts
 await FellixChat.login(tokenFromYourServer) // on each start while the person is signed in
@@ -32,7 +32,7 @@ await FellixChat.present()                  // your help button
 Expo: add the plugin and make a new development build. Expo Go cannot load native packages.
 
 ```json
-{ "plugins": [["@fellix/react-native", { "cameraPermission": "Take a photo to send in the chat." }]] }
+{ "plugins": [["@fellixai/react-native", { "cameraPermission": "Take a photo to send in the chat." }]] }
 ```
 
 Without Expo, add the camera words to `Info.plist` yourself (see iOS below).

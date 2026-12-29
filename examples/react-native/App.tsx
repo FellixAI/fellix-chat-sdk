@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Appearance, Button, PermissionsAndroid, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { FellixChat } from '@fellix/react-native'
-import Intercom from '@fellix/react-native/intercom'
+import { FellixChat } from '@fellixai/react-native'
+import Intercom from '@fellixai/react-native/intercom'
 import { CONVERSATION, HOST, JWT, KEY } from './settings'
 
 const ready = FellixChat.configure(KEY, HOST ? { host: HOST } : {})

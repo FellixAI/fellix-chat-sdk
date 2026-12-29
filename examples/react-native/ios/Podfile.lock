@@ -2026,7 +2026,7 @@ DEPENDENCIES:
   - DoubleConversion (from `build/rndeps-facades/DoubleConversion`)
   - fast_float (from `build/rndeps-facades/fast_float`)
   - FBLazyVector (from `build/rncore-facades/FBLazyVector`)
-  - "FellixReactNative (from `../node_modules/@fellix/react-native`)"
+  - "FellixReactNative (from `../node_modules/@fellixai/react-native`)"
   - fmt (from `build/rndeps-facades/fmt`)
   - glog (from `build/rndeps-facades/glog`)
   - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
@@ -2121,7 +2121,7 @@ EXTERNAL SOURCES:
   FBLazyVector:
     :path: build/rncore-facades/FBLazyVector
   FellixReactNative:
-    :path: "../node_modules/@fellix/react-native"
+    :path: "../node_modules/@fellixai/react-native"
   fmt:
     :path: build/rndeps-facades/fmt
   glog:
