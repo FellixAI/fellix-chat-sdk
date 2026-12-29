@@ -100,8 +100,17 @@ internal class ChatActivity : ComponentActivity() {
         }
         session.screenOpened(this)
         paint()
-        attach()
         show(session.loading)
+    }
+
+    /**
+     * The web view moves in once the window is there. Put in before that, one that was loaded earlier now and then shows
+     * none of its frames, and the chat stays blank until the person touches it.
+     */
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        val session = session ?: return
+        root.post { if (!isDestroyed && session.isScreen(this)) attach() }
     }
 
     override fun onStart() {

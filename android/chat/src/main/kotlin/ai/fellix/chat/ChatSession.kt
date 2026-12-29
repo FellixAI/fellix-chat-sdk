@@ -228,6 +228,8 @@ internal class ChatSession(
         screen?.finish()
     }
 
+    fun isScreen(activity: ChatActivity) = screen === activity
+
     fun screenOpened(activity: ChatActivity) {
         screen = activity
         opening = false
