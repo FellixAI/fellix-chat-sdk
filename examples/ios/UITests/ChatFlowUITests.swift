@@ -89,6 +89,25 @@ final class ChatFlowUITests: XCTestCase {
         sleep(5)
     }
 
+    /// For the React Native example. Its `settings.ts` names the person and their older conversation.
+    func testTheReactNativePushCallsAnswer() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["FELLIX_APP"] != nil, let reply = environment["FELLIX_CONVERSATION_TEXT"] else { throw XCTSkip("for the React Native example") }
+        try launch()
+        XCTAssertTrue(app.staticTexts["Ready"].waitForExistence(timeout: 60))
+        app.buttons["Sign in"].tap()
+        XCTAssertTrue(app.staticTexts["Sign in: done"].waitForExistence(timeout: 5))
+        app.buttons["Give a push token"].tap()
+        XCTAssertTrue(app.staticTexts["Give a push token: done"].waitForExistence(timeout: 5))
+        app.buttons["Press a push"].tap()
+        XCTAssertTrue(app.webViews.staticTexts[reply].waitForExistence(timeout: 40))
+        keep("react-native-push")
+        app.webViews.buttons["Close chat"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Press a push: done"].waitForExistence(timeout: 5))
+        app.buttons["Sign out"].tap()
+        sleep(5)
+    }
+
     func testTheHelpCentreOpensAndTheChatIsWarmTheSecondTime() throws {
         try launch()
         app.buttons["Help centre"].tap()
