@@ -1,6 +1,7 @@
 plugins {
     id("com.android.library")
     `maven-publish`
+    signing
 }
 
 val sdkVersion = providers.gradleProperty("fellix.version").get()
@@ -21,7 +22,12 @@ android {
     }
     resourcePrefix = "fellix_chat_"
     testOptions { unitTests.isIncludeAndroidResources = true }
-    publishing { singleVariant("release") { withSourcesJar() } }
+    publishing {
+        singleVariant("release") {
+            withSourcesJar()
+            withJavadocJar()
+        }
+    }
 }
 
 kotlin {
@@ -62,8 +68,35 @@ publishing {
                         url = "https://opensource.org/license/mit"
                     }
                 }
+                developers {
+                    developer {
+                        name = "Fellix Support"
+                        email = "support@fellix.ai"
+                        organization = "Fellix"
+                        organizationUrl = "https://www.fellix.ai"
+                    }
+                }
+                scm {
+                    connection = "scm:git:https://github.com/FellixAI/fellix-chat-sdk.git"
+                    developerConnection = "scm:git:ssh://git@github.com/FellixAI/fellix-chat-sdk.git"
+                    url = "https://github.com/FellixAI/fellix-chat-sdk"
+                }
             }
             afterEvaluate { from(components["release"]) }
         }
+    }
+    repositories {
+        maven {
+            name = "release"
+            url = uri(layout.buildDirectory.dir("release-repo"))
+        }
+    }
+}
+
+val signingKey = providers.environmentVariable("FELLIX_SIGNING_KEY")
+if (signingKey.isPresent) {
+    signing {
+        useInMemoryPgpKeys(signingKey.get(), providers.environmentVariable("FELLIX_SIGNING_PASSWORD").get())
+        sign(publishing.publications["release"])
     }
 }

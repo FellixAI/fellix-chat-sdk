@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Builds the release packages. It publishes nothing by itself: docs/releasing.md has the steps.
+#   scripts/release build    Tests the versions, then writes build/release/: the npm package and the signed Maven Central bundle.
+#   scripts/release upload   Uploads the bundle to Maven Central, where it waits for a person to publish or drop it.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+version=$(node -p "require('./react-native/package.json').version")
+out=$PWD/build/release
+bundle=$out/ai.fellix-chat-$version-bundle.zip
+die() { echo "error: $*" >&2; exit 1; }
+secret() { security find-generic-password -s "$1" -w 2>/dev/null || die "the Keychain has no item '$1' (docs/releasing.md)"; }
+
+case "${1:-}" in
+build)
+  [ -z "$(git status --porcelain)" ] || die "commit first: the packages must be what a commit holds"
+  key_id=${FELLIX_SIGNING_KEY_ID:-support@fellix.ai}
+  FELLIX_SIGNING_PASSWORD=$(secret fellix-maven-signing)
+  FELLIX_SIGNING_KEY=$(gpg --batch --pinentry-mode loopback --passphrase-fd 3 --armor --export-secret-keys "$key_id" 3<<<"$FELLIX_SIGNING_PASSWORD")
+  [ -n "$FELLIX_SIGNING_KEY" ] || die "gpg has no secret key for $key_id"
+  rm -rf "$out" android/chat/build/release-repo
+  mkdir -p "$out"
+  (cd react-native && npm ci --no-audit --no-fund --silent && npm pack --silent --pack-destination "$out")
+  FELLIX_SIGNING_KEY=$FELLIX_SIGNING_KEY FELLIX_SIGNING_PASSWORD=$FELLIX_SIGNING_PASSWORD \
+    ./android/gradlew -p android --quiet --no-configuration-cache :chat:publishReleasePublicationToReleaseRepository
+  (cd android/chat/build/release-repo && zip -qr "$bundle" ai -x '*maven-metadata*')
+  for file in ".aar" "-sources.jar" "-javadoc.jar" ".pom"; do
+    at=android/chat/build/release-repo/ai/fellix/chat/$version/chat-$version$file
+    for part in "" .asc .md5 .sha1; do [ -s "$at$part" ] || die "missing ${at##*/}$part"; done
+    gpg --batch --quiet --verify "$at.asc" "$at" 2>/dev/null || die "bad signature: ${at##*/}"
+  done
+  echo "Version $version from $(git rev-parse --short HEAD):"
+  ls -1 "$out"
+  ;;
+upload)
+  [ -s "$bundle" ] || die "run scripts/release build first"
+  id=$(printf 'header = "Authorization: Bearer %s"\n' "$(secret fellix-maven-central | tr -d '\n' | base64 | tr -d '\n')" |
+    curl --fail-with-body -sS -K - -F "bundle=@$bundle" \
+      "https://central.sonatype.com/api/v1/publisher/upload?name=ai.fellix-chat-$version&publishingType=USER_MANAGED")
+  echo "Uploaded as $id. Nothing is public yet. Publish or drop it: https://central.sonatype.com/publishing/deployments"
+  ;;
+*) sed -n '2,4p' "$0"; exit 2 ;;
+esac

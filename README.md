@@ -37,7 +37,7 @@ Expo: add the plugin and make a new development build. Expo Go cannot load nativ
 
 Without Expo, add the camera words to `Info.plist` yourself (see iOS below).
 
-An app that uses `@intercom/intercom-react-native` can keep its calls: [docs/moving-from-intercom.md](docs/moving-from-intercom.md).
+An app that uses `@intercom/intercom-react-native` can keep its calls: [docs/moving-from-intercom.md](https://github.com/FellixAI/fellix-chat-sdk/blob/main/docs/moving-from-intercom.md).
 
 ## iOS
 
@@ -237,4 +237,4 @@ jwt.sign({ sub: user.id, email: user.email, name: user.name }, process.env.FELLI
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/FellixAI/fellix-chat-sdk/blob/main/LICENSE).

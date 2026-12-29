@@ -11,6 +11,7 @@ local.properties
 .idea/
 lib/
 *.tgz
+react-native/README.md
 react-native/ios/core/
 react-native/android/core/
 react-native/android/consumer-rules.pro

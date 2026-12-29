@@ -3,6 +3,11 @@
   "version": "1.0.0",
   "description": "The Fellix chat inside your React Native app.",
   "homepage": "https://docs.fellix.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FellixAI/fellix-chat-sdk.git",
+    "directory": "react-native"
+  },
   "license": "MIT",
   "author": "Fellix",
   "type": "commonjs",
@@ -34,6 +39,9 @@
     "!**/__tests__",
     "!android/build"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "vendor": "node scripts/vendor.js",
     "build": "tsc -p tsconfig.build.json",

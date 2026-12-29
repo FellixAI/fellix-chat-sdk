@@ -9,6 +9,7 @@ const root = path.resolve(__dirname, '..', '..')
 const here = path.resolve(__dirname, '..')
 const COPIES = [
   ['LICENSE', 'LICENSE'],
+  ['README.md', 'README.md'],
   ['ios/Sources/FellixChat', 'ios/core'],
   ['android/chat/src/main', 'android/core'],
   ['android/chat/consumer-rules.pro', 'android/consumer-rules.pro'],
