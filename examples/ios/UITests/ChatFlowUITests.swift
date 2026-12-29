@@ -89,6 +89,36 @@ final class ChatFlowUITests: XCTestCase {
         sleep(5)
     }
 
+    /// On a real phone, with an Apple key in Fellix: the pushes come from Apple. FELLIX_REAL_PUSH names two replies, split by a
+    /// bar, that the server sends to the older conversation: one when the phone is registered, one when the first was read.
+    func testAPushFromAppleOpensItsConversation() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let replies = environment["FELLIX_REAL_PUSH"]?.components(separatedBy: "|"), replies.count == 2 else { throw XCTSkip("FELLIX_REAL_PUSH names no replies") }
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        try launch()
+        allowLocalNetwork()
+        app.buttons["Allow pushes"].tap()
+        let allow = springboard.alerts.buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        app.buttons["Sign in"].tap()
+        sleep(8)
+
+        for (reply, closed) in zip(replies, [false, true]) {
+            if closed { app.terminate() } else { XCUIDevice.shared.press(.home) }
+            let banner = springboard.descendants(matching: .any)["NotificationShortLookView"].firstMatch
+            XCTAssertTrue(banner.waitForExistence(timeout: 60), reply)
+            XCTAssertTrue(banner.label.contains(reply), banner.label)
+            keep(closed ? "apple-banner-closed" : "apple-banner-behind")
+            banner.tap()
+            XCTAssertTrue(app.webViews.staticTexts[reply].waitForExistence(timeout: 40), reply)
+            keep(closed ? "apple-closed" : "apple-behind")
+            app.webViews.buttons["Close chat"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["Take a push"].waitForExistence(timeout: 5))
+        }
+        app.buttons["Sign out"].tap()
+        sleep(5)
+    }
+
     /// For the React Native example. Its `settings.ts` names the person and their older conversation.
     func testTheReactNativePushCallsAnswer() throws {
         let environment = ProcessInfo.processInfo.environment
