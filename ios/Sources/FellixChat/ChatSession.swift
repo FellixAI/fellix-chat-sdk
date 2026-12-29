@@ -325,8 +325,12 @@ final class ChatSession: NSObject {
         case let .signedOut(id): if id == owedSignOut { owedSignOut = nil }
         case let .tracked(id): moments.removeAll { $0.id == id }
         case let .file(name, text): screen?.share(name: name, text: text)
+        case let .proofNeeded(challenge): Task { send(.proof(await prove(challenge), for: challenge)) }
         }
     }
+
+    /// For the tests: Apple gives the simulator no proof.
+    var prove: (String) async -> String? = ChatProof.make
 
     private func boot() {
         guard loading != .failed else { return }

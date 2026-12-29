@@ -380,8 +380,12 @@ internal class ChatSession(
             is ChatEvent.SignedOut -> if (event.id == owedSignOut) owedSignOut = null
             is ChatEvent.Tracked -> moments.removeAll { it.id == event.id }
             is ChatEvent.File -> screen?.share(event)
+            is ChatEvent.ProofNeeded -> prove(event.challenge, event.projectNumber) { send(ChatCommand.proof(event.challenge, it)) }
         }
     }
+
+    /** For the tests, which have no Google Play. */
+    var prove: (challenge: String, projectNumber: String?, done: (String?) -> Unit) -> Unit = ChatProof(application)::make
 
     private fun boot() {
         if (loading == Loading.FAILED) return

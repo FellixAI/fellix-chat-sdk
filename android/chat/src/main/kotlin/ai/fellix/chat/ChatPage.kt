@@ -84,6 +84,9 @@ internal object ChatCommand {
 
     fun push(token: String): JSONObject = JSONObject().put("type", "push").put("push", ChatPush.command(token))
 
+    fun proof(challenge: String, proof: String?): JSONObject =
+        JSONObject().put("type", "proof").put("challenge", challenge).put("proof", proof ?: JSONObject.NULL)
+
     fun logout(signOut: String): JSONObject = JSONObject().put("type", "logout").put("sign_out", signOut)
 
     fun target(destination: FellixDestination): JSONObject =
@@ -118,6 +121,7 @@ internal sealed interface ChatEvent {
     data class Tracked(val id: String) : ChatEvent
     data class SignedOut(val id: String) : ChatEvent
     data class File(val name: String, val mime: String, val text: String) : ChatEvent
+    data class ProofNeeded(val challenge: String, val projectNumber: String?) : ChatEvent
 
     companion object {
         /** Null for an event a later page may send that this version does not know. */
@@ -139,6 +143,8 @@ internal sealed interface ChatEvent {
                     val name = body.optString("name").substringAfterLast('/')
                     if (name.isEmpty() || name == "..") null else File(name, body.optString("mime"), body.optString("text"))
                 }
+                "proof_needed" -> body.optString("challenge").takeIf { it.isNotEmpty() }
+                    ?.let { ProofNeeded(it, body.optString("play_project_number").ifEmpty { null }) }
                 else -> null
             }
         }

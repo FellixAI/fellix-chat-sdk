@@ -192,6 +192,23 @@ final class ChatFlowUITests: XCTestCase {
         keep("signed-in-again")
     }
 
+    /// The chat opens at the second start too. On a channel that opens in verified apps only, look at the server's log to see
+    /// that the second start sent a ticket and no proof: this test cannot tell.
+    func testASignedInPersonsNextStartOpensTheChat() throws {
+        guard ProcessInfo.processInfo.environment["FELLIX_JWT"] != nil else { throw XCTSkip("FELLIX_JWT names nobody") }
+        try launch()
+        app.buttons["Sign in"].tap()
+        app.buttons["Chat"].tap()
+        XCTAssertTrue(box.waitForExistence(timeout: 30))
+        app.terminate()
+
+        try launch()
+        sleep(5) // The app signs its person in 4 seconds after its start.
+        app.buttons["Chat"].tap()
+        XCTAssertTrue(box.waitForExistence(timeout: 30))
+        keep("next-start")
+    }
+
     func testTheReactNativeCallsAnswer() throws {
         guard ProcessInfo.processInfo.environment["FELLIX_APP"] != nil else { throw XCTSkip("for the React Native example") }
         try launch()

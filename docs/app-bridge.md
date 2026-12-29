@@ -1,7 +1,7 @@
 # The bridge between the packages and the chat page
 
 The packages show `https://widget.fellix.ai/app` in a web view. The page frames the same panel as the website and speaks
-to the native side in JSON. The page's half is `apps/widget/src/app-bridge.ts` and `app-host.ts` in the Fellix frontend.
+to the native side in JSON. Fellix serves the page, so its half is not in this repository.
 
 **Shipped apps live for years.** This contract only grows. A message or a field is never removed or renamed. Each side
 passes over what it does not know.
@@ -28,6 +28,7 @@ The person's token never stands in the address. It goes over the bridge.
 | `go` | `target` | |
 | `push` | `push` | The phone's push token, when the app gives it or it changes |
 | `logout` | `sign_out` | |
+| `proof` | `challenge`, `proof` | Answers `proof_needed`. `proof` is null when the phone can give none |
 
 `target`: `view` (`chat`, `help`, `schedule`), `conversation_id`, `article_id`, `text`, `button`. The text is put in the message box
 and never sent. With `button`, the key of a chat button, the page presses that button: its message is sent, or `text` in its
@@ -39,6 +40,14 @@ the phone for each session, so whoever is signed in takes its pushes. A page fro
 `sign_out`: the app's own name for its last sign-out. The page gives it back in `signed_out` once the server knows. Until then
 the app keeps the name, loads the page on each start and sends the name in `boot`.
 A name the page has not met before is a sign-out it never heard, so it forgets the thread then, as with `reset`.
+
+## A proof
+
+The server gives a challenge, and one challenge opens one session. The proof is made for the SHA-256 of the challenge's text:
+
+- iOS: an App Attest statement for a new key, in base64. The hash is the `clientDataHash`.
+- Android: a Play Integrity standard token. The hash, in base64url without padding, is the `requestHash`, and
+  `play_project_number` is the Google Cloud project.
 
 ## A push
 
@@ -60,6 +69,7 @@ origin only.
 | `tracked` | `id` | |
 | `signed_out` | `id` | The server knows of the sign-out with this name, and of all before it |
 | `file` | `name`, `mime`, `text` | A calendar file for the app to open or share |
+| `proof_needed` | `challenge`, `play_project_number` | The chat opens in the business's verified apps only. The app answers with `proof` |
 
 A link leaves the web view: the app may take it (`onLink`), and otherwise the system opens `http`, `https`, `mailto`, `tel`
 and app links. Code, local files and data never open.

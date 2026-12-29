@@ -11,8 +11,8 @@ website. The same person sees the same history in both places.
 
 You need the key of a web chat channel (`wc_pk_…`): Settings, Channels, Web chat. The key is public.
 
-In Fellix, add your app on the chat's **Mobile app** page: its bundle ID or its package name. A chat that has a list of
-allowed websites and no app on that page does not open in your app.
+In Fellix, open the web chat and add your app under **Security**, **Allowed apps**: its bundle ID or its package name. A chat
+that has a list of allowed websites and no allowed app does not open in your app.
 
 ## React Native
 
@@ -104,8 +104,8 @@ Call it on the main thread, except `setPushToken`, `isFellixPush` and `showPush`
 A reply that nobody reads within 10 seconds goes to the person's phones as a push. Fellix sends it with **your** key, so it
 comes from your app.
 
-1. In Fellix, open the web chat channel's **Mobile app** page. Add your app's bundle ID or package name, and upload your
-   Apple key (`.p8`) or your Firebase service account (`.json`).
+1. In Fellix, open the web chat for your app. Under **Security**, **Allowed apps**, add your app's bundle ID or package
+   name. Under **Setup**, upload your Apple key (`.p8`) or your Firebase service account (`.json`).
 2. In your app, ask the person for the permission, as for any push.
 3. Give the phone's token to the package on each start, after `configure`.
 4. Give a pressed push to `handlePush`. It opens the conversation. It answers `false` for a push that is not the chat's.
@@ -182,6 +182,32 @@ override fun onNewIntent(intent: Intent) {
     FellixChat.handlePush(this, intent)
 }
 ```
+
+## Verified apps only
+
+The key in your app is public. The list of allowed apps stops an honest app, not a tool that lies about its name. Turn on
+**Only my verified apps** (in Fellix, under **Security**, **Allowed apps**) and Apple or Google confirms each app before the
+chat opens. The package gets the proof by itself; you write no code.
+
+| | iOS | Android |
+|---|---|---|
+| Who confirms | Apple, with App Attest | Google, with Play Integrity |
+| What Fellix needs | Your Team ID | Your Google project number, and the Firebase service account of that project |
+| What you turn on | Nothing | The Play Integrity API in that Google project, and the project's link to the app in Play Console (Play Integrity API settings) |
+| Where it does not work | The iOS simulator | An app that Google Play did not install, and a phone without Google Play |
+
+Before you turn it on:
+
+- The chat then opens in these apps only. It stops on your websites and on its booking page.
+- An app that a person has not updated since you added this version of the package does not open the chat.
+- Google checks 10,000 proofs a day for one project. An app of an anonymous visitor sends one when it starts a new chat,
+  not when it opens the chat again. A signed-in person's app sends one a week. If you need more, ask Google for a higher
+  limit in Play Console first.
+- After 20 refused proofs in an hour from one address, Fellix asks Google no more for the anonymous visitors of that Android
+  app there. A signed-in person is counted alone. So one stranger cannot use up your limit, but anonymous visitors on the same
+  network wait.
+
+A person whose app cannot be confirmed reads that in the chat, with a button to try again.
 
 ## Who the person is
 
