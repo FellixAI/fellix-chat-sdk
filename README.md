@@ -11,7 +11,8 @@ website. The same person sees the same history in both places.
 
 You need the key of a web chat channel (`wc_pk_…`): Settings, Channels, Web chat. The key is public.
 
-If the channel has a list of allowed sites, add `widget.fellix.ai` to it. Without that the chat in the app does not open.
+In Fellix, add your app on the chat's **Mobile app** page: its bundle ID or its package name. A chat that has a list of
+allowed websites and no app on that page does not open in your app.
 
 ## React Native
 
