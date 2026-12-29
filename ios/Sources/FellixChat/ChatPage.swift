@@ -57,13 +57,15 @@ struct ChatCommand {
     var body: [String: Any]
 
     static func boot(jwt: String?, attributes: [String: FellixAttribute], language: String, scheme: String?, open: Bool,
-                     destination: FellixDestination?, push: ChatPushToken? = nil, reset: Bool) -> ChatCommand {
+                     destination: FellixDestination?, push: ChatPushToken? = nil, reset: Bool,
+                     signOut: String? = nil) -> ChatCommand {
         var body: [String: Any] = ["type": "boot", "attributes": json(attributes), "language": language, "open": open]
         if let jwt { body["jwt"] = jwt }
         if let scheme { body["scheme"] = scheme }
         if let destination { body["target"] = target(destination) }
         if let push { body["push"] = push.body }
         if reset { body["reset"] = true }
+        if let signOut { body["sign_out"] = signOut }
         return ChatCommand(body: body)
     }
 
@@ -80,7 +82,7 @@ struct ChatCommand {
         ChatCommand(body: ["type": "go", "target": target(destination)])
     }
     static func push(_ token: ChatPushToken) -> ChatCommand { ChatCommand(body: ["type": "push", "push": token.body]) }
-    static let logout = ChatCommand(body: ["type": "logout"])
+    static func logout(_ signOut: String) -> ChatCommand { ChatCommand(body: ["type": "logout", "sign_out": signOut]) }
 
     static func target(_ destination: FellixDestination) -> [String: Any] {
         switch destination {
@@ -112,7 +114,7 @@ enum ChatEvent: Equatable {
     case close
     case tokenNeeded
     case tracked(String)
-    case signedOut
+    case signedOut(String)
     case file(name: String, text: String)
 
     /// Nil for an event a later page may send that this version does not know.
@@ -125,7 +127,7 @@ enum ChatEvent: Equatable {
         case "unread": self = .unread(max(0, body["count"] as? Int ?? 0))
         case "close": self = .close
         case "token_needed": self = .tokenNeeded
-        case "signed_out": self = .signedOut
+        case "signed_out": self = .signedOut(body["id"] as? String ?? "")
         case "tracked":
             guard let id = body["id"] as? String else { return nil }
             self = .tracked(id)

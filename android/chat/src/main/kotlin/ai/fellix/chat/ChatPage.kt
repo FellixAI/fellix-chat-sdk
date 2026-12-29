@@ -54,6 +54,7 @@ internal object ChatCommand {
         insets: ChatInsets,
         reset: Boolean,
         pushToken: String? = null,
+        signOut: String? = null,
     ): JSONObject =
         JSONObject().put("type", "boot").put("attributes", scalars(attributes)).put("language", language).put("open", open)
             .put("insets", insets.json())
@@ -63,6 +64,7 @@ internal object ChatCommand {
                 if (destination != null) put("target", target(destination))
                 if (pushToken != null) put("push", ChatPush.command(pushToken))
                 if (reset) put("reset", true)
+                if (signOut != null) put("sign_out", signOut)
             }
 
     fun identify(jwt: String?): JSONObject = JSONObject().put("type", "identify").put("jwt", jwt ?: JSONObject.NULL)
@@ -82,7 +84,7 @@ internal object ChatCommand {
 
     fun push(token: String): JSONObject = JSONObject().put("type", "push").put("push", ChatPush.command(token))
 
-    fun logout(): JSONObject = JSONObject().put("type", "logout")
+    fun logout(signOut: String): JSONObject = JSONObject().put("type", "logout").put("sign_out", signOut)
 
     fun target(destination: FellixDestination): JSONObject =
         when (destination) {
@@ -114,7 +116,7 @@ internal sealed interface ChatEvent {
     data object Close : ChatEvent
     data object TokenNeeded : ChatEvent
     data class Tracked(val id: String) : ChatEvent
-    data object SignedOut : ChatEvent
+    data class SignedOut(val id: String) : ChatEvent
     data class File(val name: String, val mime: String, val text: String) : ChatEvent
 
     companion object {
@@ -131,7 +133,7 @@ internal sealed interface ChatEvent {
                 "unread" -> Unread(body.optInt("count").coerceAtLeast(0))
                 "close" -> Close
                 "token_needed" -> TokenNeeded
-                "signed_out" -> SignedOut
+                "signed_out" -> SignedOut(body.optString("id"))
                 "tracked" -> body.optString("id").takeIf { it.isNotEmpty() }?.let(::Tracked)
                 "file" -> {
                     val name = body.optString("name").substringAfterLast('/')

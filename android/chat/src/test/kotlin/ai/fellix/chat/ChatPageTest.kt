@@ -169,9 +169,17 @@ class ChatPageTest {
         session.logout()
         assertEquals(0, notifications.activeNotifications.size)
         assertFalse(kept.getBoolean("reset.wc_pk_1", false))
-        assertTrue(kept.getBoolean("signout.wc_pk_1", false))
-        session.receive(ChatEvent.read("""{"type":"signed_out"}""")!!)
-        assertFalse(kept.getBoolean("signout.wc_pk_1", false))
+        val owed = kept.getString("signout.wc_pk_1", null)!!
+        session.receive(ChatEvent.read("""{"type":"signed_out","id":"an older one"}""")!!)
+        assertEquals(owed, kept.getString("signout.wc_pk_1", null))
+
+        val told = mutableListOf<JSONObject>()
+        val next = ChatSession(ApplicationProvider.getApplicationContext(), "wc_pk_1", FellixOptions(preloads = false)) {}
+        next.onCommand = { told.add(it) }
+        next.receive(ChatEvent.Loaded)
+        assertEquals(owed, told.single().getString("sign_out"))
+        next.receive(ChatEvent.SignedOut(owed))
+        assertNull(kept.getString("signout.wc_pk_1", null))
     }
 
     private fun token(claims: String) =

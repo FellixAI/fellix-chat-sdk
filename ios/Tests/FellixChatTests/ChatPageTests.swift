@@ -176,9 +176,17 @@ final class FellixChatTests: XCTestCase {
         session.logout()
         XCTAssertEqual(cleared, 1)
         XCTAssertFalse(defaults.bool(forKey: "ai.fellix.chat.reset.wc_pk_1"))
-        XCTAssertTrue(defaults.bool(forKey: "ai.fellix.chat.signout.wc_pk_1"))
-        session.receive(try XCTUnwrap(ChatEvent(json: #"{"type":"signed_out"}"#)))
-        XCTAssertFalse(defaults.bool(forKey: "ai.fellix.chat.signout.wc_pk_1"))
+        let owed = try XCTUnwrap(defaults.string(forKey: "ai.fellix.chat.signout.wc_pk_1"))
+        session.receive(try XCTUnwrap(ChatEvent(json: #"{"type":"signed_out","id":"an older one"}"#)))
+        XCTAssertNotNil(defaults.string(forKey: "ai.fellix.chat.signout.wc_pk_1"))
+
+        var told: [ChatCommand] = []
+        let next = ChatSession(key: "wc_pk_1", options: FellixOptions(preloads: false), defaults: defaults)
+        next.onCommand = { told.append($0) }
+        next.receive(.loaded)
+        XCTAssertEqual(told.first?.body["sign_out"] as? String, owed)
+        next.receive(.signedOut(owed))
+        XCTAssertNil(defaults.string(forKey: "ai.fellix.chat.signout.wc_pk_1"))
     }
 
     private func token(_ claims: [String: Any]) throws -> String {
@@ -273,6 +281,6 @@ final class FellixChatTests: XCTestCase {
         answer?.resume(returning: try token(["sub": "ada", "exp": 2]))
         try await Task.sleep(nanoseconds: 50_000_000)
         XCTAssertNil(session.jwt)
-        XCTAssertEqual(sent().map(ChatPage.script), [ChatPage.script(.logout)])
+        XCTAssertEqual(sent().map { $0.body["type"] as? String }, ["logout"])
     }
 }

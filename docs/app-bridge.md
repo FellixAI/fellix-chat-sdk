@@ -18,7 +18,7 @@ The person's token never stands in the address. It goes over the bridge.
 
 | `type` | Fields | |
 |---|---|---|
-| `boot` | `jwt`, `attributes`, `language`, `scheme`, `open`, `target`, `insets`, `push`, `reset` | First, once for each load. `reset`: the person signed out while no page was open |
+| `boot` | `jwt`, `attributes`, `language`, `scheme`, `open`, `target`, `insets`, `push`, `reset`, `sign_out` | First, once for each load. `reset`: the person signed out while no page was open |
 | `identify` | `jwt` | |
 | `attributes` | `attributes` | Text, numbers and yes/no only |
 | `context` | `language`, `scheme` | |
@@ -27,7 +27,7 @@ The person's token never stands in the address. It goes over the bridge.
 | `insets` | `top`, `right`, `bottom`, `left` | Android's safe area, in CSS pixels |
 | `go` | `target` | |
 | `push` | `push` | The phone's push token, when the app gives it or it changes |
-| `logout` | | |
+| `logout` | `sign_out` | |
 
 `target`: `view` (`chat`, `help`, `schedule`), `conversation_id`, `article_id`, `text`, `button`. The text is put in the message box
 and never sent. With `button`, the key of a chat button, the page presses that button: its message is sent, or `text` in its
@@ -35,6 +35,9 @@ place. A page from before `button` passes over it.
 
 `push`: `provider` (`apns` or `fcm`), `token`, and `sandbox` for an Apple token of a development build. The page registers
 the phone for each session, so whoever is signed in takes its pushes. A page from before `push` passes over it.
+
+`sign_out`: the app's own name for its last sign-out. The page gives it back in `signed_out` once the server knows. Until then
+the app keeps the name, loads the page on each start and sends the name in `boot`.
 
 ## A push
 
@@ -54,7 +57,7 @@ origin only.
 | `close` | | The person pressed the close button. One press can say it twice |
 | `token_needed` | | The server refused the person's token, as it does once it ran out. The app answers with `identify`, with the same token when it has no other |
 | `tracked` | `id` | |
-| `signed_out` | | The server knows of every sign-out on this phone. Until then the app loads the page on its next start |
+| `signed_out` | `id` | The server knows of the sign-out with this name, and of all before it |
 | `file` | `name`, `mime`, `text` | A calendar file for the app to open or share |
 
 A link leaves the web view: the app may take it (`onLink`), and otherwise the system opens `http`, `https`, `mailto`, `tel`
