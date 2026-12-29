@@ -3,6 +3,7 @@ package ai.fellix.chat.example
 import ai.fellix.chat.FellixChat
 import android.graphics.Color
 import android.graphics.Rect
+import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -373,7 +374,8 @@ class ChatFlowTest {
             assertChatSays("Bize yazın", "Sohbeti kapat", "language-screen")
             choose("Phone language", "light, en")
 
-            // The person changes the app's language in the phone's settings and comes back to the open chat.
+            // From Android 13 on, the person can change the app's language in the phone's settings and come back to the open chat.
+            if (Build.VERSION.SDK_INT < 33) return
             find(By.desc("Chat with us")).click()
             find(box, 40)
             close()
