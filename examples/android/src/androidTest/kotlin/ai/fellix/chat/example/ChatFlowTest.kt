@@ -62,8 +62,11 @@ class ChatFlowTest {
     /** A message; its time stands in the same text. */
     private fun bubble(text: String): BySelector = By.clazz("android.widget.TextView").textStartsWith(text)
 
-    /** The page's own close button. A web view gives its name as text, and a newer one as a description. */
-    private fun close(seconds: Long = 10, name: String = "Close chat"): UiObject2 {
+    /** The page's own close button. */
+    private fun close(seconds: Long = 10, name: String = "Close chat") = page(name, seconds)
+
+    /** A button of the page. A web view gives its name as text, and a newer one as a description. */
+    private fun page(name: String, seconds: Long = 10): UiObject2 {
         val named = device.wait({ it.findObject(By.desc(name)) ?: it.findObject(By.text(name)) }, seconds * 1000)
         if (named == null) keep("missing-${test.methodName}")
         assertNotNull("the button \"$name\" is not on screen", named)
@@ -99,7 +102,7 @@ class ChatFlowTest {
         val keyboard = instrumentation.uiAutomation.windows.firstOrNull { it.type == 2 }?.let { window -> Rect().also(window::getBoundsInScreen) }
         if (keyboard != null) assertTrue("the keyboard covers the message box", find(box).visibleBounds.bottom <= keyboard.top)
         val before = device.findObjects(bubble(text)).size
-        find(By.text("Send")).click()
+        page("Send").click()
         val sent = device.wait({ it.findObjects(bubble(text)).size > before }, 40_000)
         keep("sent")
         assertTrue("the message is not in the conversation", sent)
@@ -139,7 +142,7 @@ class ChatFlowTest {
         find(button("Sign in")).click()
         find(button("Chat")).click()
         find(box, 40).text = text
-        find(By.text("Send")).click()
+        page("Send").click()
         find(bubble(text), 40)
         close().click()
 
