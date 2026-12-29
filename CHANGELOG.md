@@ -2,7 +2,7 @@
 
 The three packages share one version.
 
-## 1.0.0 (not released)
+## 1.0.0 (2026-12-29)
 
 - First version: iOS, Android and React Native, with an entry that answers Intercom's names.
 - Replies reach the person as a push while the app is closed: `setPushToken`, `handlePush`, `isFellixPush`, and `showPush` on
