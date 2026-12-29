@@ -27,6 +27,8 @@ const problems = []
 for (const [file, pattern] of [
   ['android/gradle.properties', /^fellix\.version=(.+)$/m],
   ['ios/Sources/FellixChat/ChatPage.swift', /static let version = "([^"]+)"/],
+  ['README.md', /"ai\.fellix:chat:([^"]+)"/],
+  ['react-native/package-lock.json', /"version": "([^"]+)"/],
 ]) {
   const found = pattern.exec(fs.readFileSync(path.join(root, file), 'utf8'))?.[1]
   if (found !== version) problems.push(`${file} says ${found}, package.json says ${version}`)

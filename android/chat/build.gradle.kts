@@ -95,8 +95,10 @@ publishing {
 
 val signingKey = providers.environmentVariable("FELLIX_SIGNING_KEY")
 if (signingKey.isPresent) {
+    val signingPassword = providers.environmentVariable("FELLIX_SIGNING_PASSWORD").orNull
+        ?: error("FELLIX_SIGNING_KEY is set without FELLIX_SIGNING_PASSWORD")
     signing {
-        useInMemoryPgpKeys(signingKey.get(), providers.environmentVariable("FELLIX_SIGNING_PASSWORD").get())
+        useInMemoryPgpKeys(signingKey.get(), signingPassword)
         sign(publishing.publications["release"])
     }
 }
