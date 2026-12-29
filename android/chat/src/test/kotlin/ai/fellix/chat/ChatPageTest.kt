@@ -243,6 +243,24 @@ class ChatPageTest {
     }
 
     @Test
+    fun aChallengeIsAnsweredWithTheProofOrWithNone() {
+        assertEquals(ChatEvent.ProofNeeded("one", "123"), ChatEvent.read("""{"type":"proof_needed","challenge":"one","play_project_number":"123"}"""))
+        assertEquals(ChatEvent.ProofNeeded("one", null), ChatEvent.read("""{"type":"proof_needed","challenge":"one"}"""))
+        assertNull(ChatEvent.read("""{"type":"proof_needed"}"""))
+        // The hash the server compares: SHA-256 in base64url, without padding.
+        assertEquals("ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0", ChatProof.hash("abc"))
+        for (proof in listOf("signed", null)) {
+            val session = signedIn(token("""{"sub":"ada"}"""), null)
+            session.prove = { challenge, project, done -> done(proof.takeIf { challenge == "one" && project == "123" }) }
+            session.receive(ChatEvent.ProofNeeded("one", "123"))
+            assertEquals(ChatPage.script(ChatCommand.proof("one", proof)), ChatPage.script(sent.single()))
+        }
+        val session = signedIn(token("""{"sub":"ada"}"""), null)
+        session.receive(ChatEvent.ProofNeeded("one", null))
+        assertTrue("without a project Google is not asked", sent.single().isNull("proof"))
+    }
+
+    @Test
     fun aSignOutWinsOverATokenStillOnItsWay() {
         val answers = mutableListOf<FellixUserJwtCallback>()
         val session = signedIn(token("""{"sub":"ada"}"""), FellixUserJwtProvider { answers += it })

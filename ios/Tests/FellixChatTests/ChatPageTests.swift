@@ -272,6 +272,21 @@ final class FellixChatTests: XCTestCase {
     }
 
     @MainActor
+    func testAChallengeIsAnsweredWithTheProofOrWithNone() async throws {
+        XCTAssertEqual(ChatEvent(json: #"{"type":"proof_needed","challenge":"one","play_project_number":"1"}"#), .proofNeeded(challenge: "one"))
+        XCTAssertNil(ChatEvent(json: #"{"type":"proof_needed"}"#))
+        for proof in ["signed", nil] {
+            let (session, sent) = signedIn(try token(["sub": "ada"]), nil)
+            session.prove = { $0 == "one" ? proof : "of another challenge" }
+            session.receive(.proofNeeded(challenge: "one"))
+            try await until { !sent().isEmpty }
+            XCTAssertEqual(sent().map(ChatPage.script), [ChatPage.script(.proof(proof, for: "one"))])
+        }
+        let none = await ChatProof.make(for: "one")
+        XCTAssertNil(none, "Apple gives the simulator no proof")
+    }
+
+    @MainActor
     func testASignOutWinsOverATokenStillOnItsWay() async throws {
         var answer: CheckedContinuation<String?, Never>?
         let (session, sent) = signedIn(try token(["sub": "ada"])) { await withCheckedContinuation { answer = $0 } }

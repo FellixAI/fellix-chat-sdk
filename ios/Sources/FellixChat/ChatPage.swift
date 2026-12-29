@@ -82,6 +82,9 @@ struct ChatCommand {
         ChatCommand(body: ["type": "go", "target": target(destination)])
     }
     static func push(_ token: ChatPushToken) -> ChatCommand { ChatCommand(body: ["type": "push", "push": token.body]) }
+    static func proof(_ proof: String?, for challenge: String) -> ChatCommand {
+        ChatCommand(body: ["type": "proof", "challenge": challenge, "proof": proof ?? NSNull()])
+    }
     static func logout(_ signOut: String) -> ChatCommand { ChatCommand(body: ["type": "logout", "sign_out": signOut]) }
 
     static func target(_ destination: FellixDestination) -> [String: Any] {
@@ -116,6 +119,7 @@ enum ChatEvent: Equatable {
     case tracked(String)
     case signedOut(String)
     case file(name: String, text: String)
+    case proofNeeded(challenge: String)
 
     /// Nil for an event a later page may send that this version does not know.
     init?(json: String) {
@@ -134,6 +138,9 @@ enum ChatEvent: Equatable {
         case "file":
             guard let name = body["name"] as? String, let text = body["text"] as? String else { return nil }
             self = .file(name: (name as NSString).lastPathComponent, text: text)
+        case "proof_needed":
+            guard let challenge = body["challenge"] as? String, !challenge.isEmpty else { return nil }
+            self = .proofNeeded(challenge: challenge)
         default: return nil
         }
     }
