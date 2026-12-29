@@ -11,8 +11,8 @@ website. The same person sees the same history in both places.
 
 You need the key of a web chat channel (`wc_pk_…`): Settings, Channels, Web chat. The key is public.
 
-In Fellix, add your app on the chat's **Mobile app** page: its bundle ID or its package name. A chat that has a list of
-allowed websites and no app on that page does not open in your app.
+In Fellix, open the web chat and add your app under **Security**, **Allowed apps**: its bundle ID or its package name. A chat
+that has a list of allowed websites and no allowed app does not open in your app.
 
 ## React Native
 
@@ -192,13 +192,15 @@ chat opens. The package gets the proof by itself; you write no code.
 |---|---|---|
 | Who confirms | Apple, with App Attest | Google, with Play Integrity |
 | What Fellix needs | Your Team ID | Your Google project number, and the Firebase service account of that project |
-| What you turn on | Nothing | The Play Integrity API in the Google project, and the project's link in Play Console, **App integrity** |
+| What you turn on | Nothing | The Play Integrity API in that Google project, and the project's link to the app in Play Console (Play Integrity API settings) |
 | Where it does not work | The iOS simulator | An app that Google Play did not install, and a phone without Google Play |
 
 Before you turn it on:
 
 - The chat then opens in these apps only. It stops on your websites and on its booking page.
 - An app that a person has not updated since you added this version of the package does not open the chat.
+- Google checks 10,000 proofs a day for one project. An app of an anonymous visitor sends one at each start of the chat. A
+  signed-in person's app sends one a week. If you need more, ask Google for a higher limit in Play Console first.
 
 A person whose app cannot be confirmed reads that in the chat, with a button to try again.
 

@@ -1,7 +1,7 @@
 # The bridge between the packages and the chat page
 
 The packages show `https://widget.fellix.ai/app` in a web view. The page frames the same panel as the website and speaks
-to the native side in JSON. The page's half is `apps/widget/src/app-bridge.ts` and `app-host.ts` in the Fellix frontend.
+to the native side in JSON. Fellix serves the page, so its half is not in this repository.
 
 **Shipped apps live for years.** This contract only grows. A message or a field is never removed or renamed. Each side
 passes over what it does not know.
