@@ -1,5 +1,6 @@
 package ai.fellix.chat.example
 
+import ai.fellix.chat.FellixChat
 import android.graphics.Color
 import android.graphics.Rect
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -305,7 +306,8 @@ class ChatFlowTest {
 
     private fun assertChatIs(dark: Boolean, name: String) {
         find(button("Chat")).click()
-        close(40)
+        // The SDK's own close button stands there until the page is ready. The message box is the page's.
+        find(box, 40)
         // The page fades from one look to the other.
         val right = device.wait({ (brightness() < 128) == dark }, 5000)
         keep(name)
@@ -336,6 +338,10 @@ class ChatFlowTest {
             assertChatIs(dark = false, "look-light-on-dark")
             choose("Phone look", "dark, en")
             assertChatIs(dark = true, "look-phone-dark")
+
+            device.executeShellCommand("cmd uimode night no")
+            find(By.text("light, en"))
+            assertChatIs(dark = false, "look-phone-light-again")
         } finally {
             device.executeShellCommand("cmd uimode night $night")
         }
@@ -344,13 +350,14 @@ class ChatFlowTest {
     @Test
     fun theChatTakesTheLanguageTheAppSet() {
         fun assertChatSays(launcher: String, close: String, name: String) {
-            val bubble = find(By.desc(launcher))
-            bubble.click()
-            close(40, close)
+            find(By.desc(launcher)).click()
+            find(box, 40)
+            close(name = close)
             keep(name)
             close(name = close).click()
             find(button("Phone language"))
         }
+        val app = instrumentation.targetContext.packageName
         val night = phoneNight()
         try {
             device.executeShellCommand("cmd uimode night no")
@@ -361,11 +368,23 @@ class ChatFlowTest {
             assertChatSays("Bize yazın", "Sohbeti kapat", "language-app")
             choose("Phone language", "light, en")
             assertChatSays("Chat with us", "Close chat", "language-phone-again")
-            // The phone gives the app this language from Android 13 on. Before that, AppCompat gives it to the screen only.
+            // Before Android 13, AppCompat gives a language to the app's screens only.
             choose("Turkish on this screen", "light, tr")
             assertChatSays("Bize yazın", "Sohbeti kapat", "language-screen")
+            choose("Phone language", "light, en")
+
+            // The person changes the app's language in the phone's settings and comes back to the open chat.
+            find(By.desc("Chat with us")).click()
+            find(box, 40)
+            close()
+            device.executeShellCommand("cmd locale set-app-locales $app --locales tr")
+            close(name = "Sohbeti kapat")
+            keep("language-open")
+            close(name = "Sohbeti kapat").click()
+            find(By.desc("Bize yazın"))
         } finally {
-            device.executeShellCommand("cmd locale set-app-locales ${instrumentation.targetContext.packageName} --locales")
+            device.executeShellCommand("cmd locale set-app-locales $app --locales")
+            instrumentation.runOnMainSync { FellixChat.setLauncherVisible(false) }
             device.executeShellCommand("cmd uimode night $night")
         }
     }
