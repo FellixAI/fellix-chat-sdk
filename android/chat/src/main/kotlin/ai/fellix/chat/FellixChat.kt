@@ -76,7 +76,7 @@ public fun interface FellixLinkHandler {
 }
 
 /**
- * The Fellix chat inside your app. Call it on the main thread.
+ * The Fellix chat inside your app. Call it on the main thread, except [setPushToken], [isFellixPush] and [showPush].
  *
  *     FellixChat.configure(application, "wc_pk_…")
  *     FellixChat.login(tokenFromYourServer)
@@ -148,7 +148,8 @@ public object FellixChat {
 
     /**
      * The phone's Firebase token. Give it on each start after [configure], and from `onNewToken`: replies then reach the
-     * person as a notification while the app is closed. Upload your Firebase key in Fellix first. Call it on any thread.
+     * person as a notification while the app is closed. Upload your Firebase key in Fellix first. Call it on any thread;
+     * off the main thread, a token given before [configure] is passed over.
      */
     @JvmStatic
     public fun setPushToken(firebaseToken: String) {
