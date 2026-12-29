@@ -321,8 +321,12 @@ class ChatFlowTest {
     private fun brightness(): Int {
         val shot = instrumentation.uiAutomation.takeScreenshot()
         val points = (1..9).flatMap { x -> (3..7).map { y -> shot.getPixel(shot.width * x / 10, shot.height * y / 10) } }
-        return points.sumOf { (Color.red(it) + Color.green(it) + Color.blue(it)) / 3 } / points.size
+        return points.sumOf(::brightness) / points.size
     }
+
+    private fun brightness(x: Int, y: Int) = brightness(instrumentation.uiAutomation.takeScreenshot().getPixel(x, y))
+
+    private fun brightness(colour: Int) = (Color.red(colour) + Color.green(colour) + Color.blue(colour)) / 3
 
     @Test
     fun theChatTakesTheLookTheAppSet() {
@@ -345,6 +349,39 @@ class ChatFlowTest {
             assertChatIs(dark = false, "look-phone-light-again")
         } finally {
             device.executeShellCommand("cmd uimode night $night")
+        }
+    }
+
+    @Test
+    fun theLauncherTakesTheLookOfTheScreenBelowIt() {
+        fun assertLauncherIs(light: Boolean, name: String) {
+            val right = device.wait({
+                val bounds = it.findObject(By.desc("Chat with us"))?.visibleBounds
+                // Inside the round button and beside its picture.
+                bounds != null && (brightness(bounds.left + bounds.width() / 8, bounds.centerY()) > 128) == light
+            }, 5000)
+            keep(name)
+            assertTrue("$name: the button is ${if (light) "dark" else "light"}", right)
+        }
+        val night = phoneNight()
+        try {
+            device.executeShellCommand("cmd uimode night no")
+            start()
+            find(button("Launcher")).click()
+            assertLauncherIs(light = false, "launcher-phone-light")
+            device.executeShellCommand("cmd uimode night yes")
+            assertLauncherIs(light = true, "launcher-phone-dark")
+            device.executeShellCommand("cmd uimode night no")
+            assertLauncherIs(light = false, "launcher-phone-light-again")
+            if (other != null) {
+                find(button("Dark look")).click()
+                assertLauncherIs(light = true, "launcher-app-dark")
+                find(button("Dark look")).click()
+                assertLauncherIs(light = false, "launcher-app-light")
+            }
+        } finally {
+            device.executeShellCommand("cmd uimode night $night")
+            if (other == null) instrumentation.runOnMainSync { FellixChat.setLauncherVisible(false) }
         }
     }
 
