@@ -202,6 +202,9 @@ Before you turn it on:
 - Google checks 10,000 proofs a day for one project. An app of an anonymous visitor sends one when it starts a new chat,
   not when it opens the chat again. A signed-in person's app sends one a week. If you need more, ask Google for a higher
   limit in Play Console first.
+- After 20 refused proofs in an hour from one address, Fellix asks Google no more for the anonymous visitors of that Android
+  app there. A signed-in person is counted alone. So one stranger cannot use up your limit, but anonymous visitors on the same
+  network wait.
 
 A person whose app cannot be confirmed reads that in the chat, with a button to try again.
 
