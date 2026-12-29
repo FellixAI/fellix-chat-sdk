@@ -1,5 +1,6 @@
 package ai.fellix.chat
 
+import android.app.Activity
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -14,7 +15,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
@@ -120,6 +123,26 @@ class ChatPageTest {
         session.setPushToken("two")
         assertEquals(listOf("two"), told.drop(1).map { it.getJSONObject("push").getString("token") })
         assertEquals("Messages", notifications.getNotificationChannel(ChatPush.CHANNEL).name)
+    }
+
+    @Test
+    fun aLoadedPageHearsALookOrLanguageThatChangedWhileTheChatWasClosed() {
+        val session = ChatSession(ApplicationProvider.getApplicationContext(), "wc_pk_1", FellixOptions(preloads = false)) {}
+        val said = mutableListOf<String>()
+        session.onCommand = { if (it.getString("type") == "context") said += "${it.getString("language")} ${it.getString("scheme")}" }
+        val app = Robolectric.buildActivity(Activity::class.java).setup()
+        session.receive(ChatEvent.Loaded)
+
+        // From Android 13 on, an app's own language changes for its screens and for the app itself at once.
+        for (now in listOf("tr", "tr-night", "en-rUS-notnight")) {
+            app.pause()
+            RuntimeEnvironment.setQualifiers("+$now")
+            app.configurationChange(context.resources.configuration)
+            app.resume()
+        }
+        app.pause().resume()
+        assertEquals(listOf("tr light", "tr dark", "en-US light"), said)
+        session.launcher.remove()
     }
 
     @Test

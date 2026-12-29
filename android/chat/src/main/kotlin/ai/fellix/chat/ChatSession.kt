@@ -59,6 +59,9 @@ internal class ChatSession(
     /** What the app's own screens have set apart from the phone, as AppCompat does. The chat's screen is not one of those. */
     private var appNight: Int? = null
     private var appLocale: Locale? = null
+
+    /** The language and the look the page heard last. */
+    private var told: Pair<String, String>? = null
     private var pageBooted = false
     private var pendingDestination: FellixDestination? = null
 
@@ -201,11 +204,10 @@ internal class ChatSession(
         if (activity is ChatActivity) return
         val phone = application.resources.configuration
         val app = activity.resources.configuration
-        val night = night(app).takeIf { it != night(phone) }
-        val locale = app.locales[0].takeIf { it != phone.locales[0] }
-        if (night == appNight && locale == appLocale) return
-        appNight = night
-        appLocale = locale
+        appNight = night(app).takeIf { it != night(phone) }
+        appLocale = app.locales[0].takeIf { it != phone.locales[0] }
+        // The phone may have changed too while no chat was open, or Android gave the whole app its own language.
+        if (told == tag to scheme) return
         sendContext()
         launcher.describe()
     }
@@ -384,6 +386,7 @@ internal class ChatSession(
         if (loading == Loading.FAILED) return
         val destination = pendingDestination
         pendingDestination = null
+        told = tag to scheme
         run(ChatCommand.boot(jwt, attributes, tag, scheme, screen?.isShown == true, destination, insets, owesReset, pushToken, owedSignOut))
         pageBooted = true
         owesReset = false
@@ -402,7 +405,10 @@ internal class ChatSession(
         webView?.evaluateJavascript(ChatPage.script(command), null)
     }
 
-    fun sendContext() = send(ChatCommand.context(tag, scheme))
+    fun sendContext() {
+        told = tag to scheme
+        send(ChatCommand.context(tag, scheme))
+    }
 
     /** The next page must forget the thread it kept. */
     private var owesReset: Boolean
