@@ -1,5 +1,6 @@
 package ai.fellix.chat.example
 
+import android.graphics.Color
 import android.graphics.Rect
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -60,17 +61,17 @@ class ChatFlowTest {
     private fun bubble(text: String): BySelector = By.clazz("android.widget.TextView").textStartsWith(text)
 
     /** The page's own close button. A web view gives its name as text, and a newer one as a description. */
-    private fun close(seconds: Long = 10): UiObject2 {
-        val named = device.wait({ it.findObject(By.desc("Close chat")) ?: it.findObject(By.text("Close chat")) }, seconds * 1000)
-        if (named == null) keep("missing")
-        assertNotNull("the close button is not on screen", named)
+    private fun close(seconds: Long = 10, name: String = "Close chat"): UiObject2 {
+        val named = device.wait({ it.findObject(By.desc(name)) ?: it.findObject(By.text(name)) }, seconds * 1000)
+        if (named == null) keep("missing-${test.methodName}")
+        assertNotNull("the button \"$name\" is not on screen", named)
         return named
     }
 
     private fun find(selector: BySelector, seconds: Long = 10): UiObject2 {
         val found = device.wait(Until.findObject(selector), seconds * 1000)
         if (found == null) {
-            keep("missing")
+            keep("missing-${test.methodName}")
         }
         assertNotNull("$selector is not on screen", found)
         return found
@@ -283,6 +284,90 @@ class ChatFlowTest {
         assertEquals(1, device.findObjects(said).size)
         close().click()
         find(button("Press a chat button"))
+    }
+
+    /** Presses a button of the screen with its own look, and waits until that screen says it has the look and language. */
+    private fun choose(title: String, now: String) {
+        find(button(title)).click()
+        find(By.text(now))
+    }
+
+    private fun phoneNight() = device.executeShellCommand("cmd uimode night").substringAfter(":").trim()
+
+    private fun openOwnLook() {
+        need("for the native example", other == null)
+        device.executeShellCommand("am start -W -f 0x10008000 -n ${instrumentation.targetContext.packageName}/.OwnLookActivity")
+        // Another test of this process may have left its choice.
+        find(button("Phone language")).click()
+        find(By.text(Pattern.compile(".*, en")))
+        choose("Phone look", "light, en")
+    }
+
+    private fun assertChatIs(dark: Boolean, name: String) {
+        find(button("Chat")).click()
+        close(40)
+        // The page fades from one look to the other.
+        val right = device.wait({ (brightness() < 128) == dark }, 5000)
+        keep(name)
+        assertTrue("$name: the chat is ${if (dark) "light" else "dark"}", right)
+        close().click()
+        find(button("Phone look"))
+    }
+
+    /** The middle of the screen, from 0 to 255. */
+    private fun brightness(): Int {
+        val shot = instrumentation.uiAutomation.takeScreenshot()
+        val points = (1..9).flatMap { x -> (3..7).map { y -> shot.getPixel(shot.width * x / 10, shot.height * y / 10) } }
+        return points.sumOf { (Color.red(it) + Color.green(it) + Color.blue(it)) / 3 } / points.size
+    }
+
+    @Test
+    fun theChatTakesTheLookTheAppSet() {
+        val night = phoneNight()
+        try {
+            device.executeShellCommand("cmd uimode night no")
+            openOwnLook()
+            assertChatIs(dark = false, "look-phone-light")
+            choose("Dark", "dark, en")
+            assertChatIs(dark = true, "look-dark-on-light")
+
+            device.executeShellCommand("cmd uimode night yes")
+            choose("Light", "light, en")
+            assertChatIs(dark = false, "look-light-on-dark")
+            choose("Phone look", "dark, en")
+            assertChatIs(dark = true, "look-phone-dark")
+        } finally {
+            device.executeShellCommand("cmd uimode night $night")
+        }
+    }
+
+    @Test
+    fun theChatTakesTheLanguageTheAppSet() {
+        fun assertChatSays(launcher: String, close: String, name: String) {
+            val bubble = find(By.desc(launcher))
+            bubble.click()
+            close(40, close)
+            keep(name)
+            close(name = close).click()
+            find(button("Phone language"))
+        }
+        val night = phoneNight()
+        try {
+            device.executeShellCommand("cmd uimode night no")
+            openOwnLook()
+            find(button("Launcher")).click()
+            assertChatSays("Chat with us", "Close chat", "language-phone")
+            choose("Turkish", "light, tr")
+            assertChatSays("Bize yazın", "Sohbeti kapat", "language-app")
+            choose("Phone language", "light, en")
+            assertChatSays("Chat with us", "Close chat", "language-phone-again")
+            // The phone gives the app this language from Android 13 on. Before that, AppCompat gives it to the screen only.
+            choose("Turkish on this screen", "light, tr")
+            assertChatSays("Bize yazın", "Sohbeti kapat", "language-screen")
+        } finally {
+            device.executeShellCommand("cmd locale set-app-locales ${instrumentation.targetContext.packageName} --locales")
+            device.executeShellCommand("cmd uimode night $night")
+        }
     }
 
     @Test
