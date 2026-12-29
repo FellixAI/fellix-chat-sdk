@@ -147,13 +147,18 @@ public object FellixChat {
         configured().present(context, destination)
 
     /**
-     * The phone's Firebase token. Give it on each start, and from `onNewToken`: replies then reach the person as a
-     * notification while the app is closed. Upload your Firebase key in Fellix first.
+     * The phone's Firebase token. Give it on each start after [configure], and from `onNewToken`: replies then reach the
+     * person as a notification while the app is closed. Upload your Firebase key in Fellix first. Call it on any thread.
      */
     @JvmStatic
     public fun setPushToken(firebaseToken: String) {
-        val session = configured()
-        if (firebaseToken.isNotBlank()) session.setPushToken(firebaseToken.trim())
+        val token = firebaseToken.trim()
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            val session = configured()
+            if (token.isNotEmpty()) session.setPushToken(token)
+        } else if (token.isNotEmpty()) {
+            Handler(Looper.getMainLooper()).post { session?.setPushToken(token) }
+        }
     }
 
     /** Whether a push is the chat's, for an app that takes pushes of its own: the `data` of a `RemoteMessage`. */

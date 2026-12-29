@@ -65,7 +65,7 @@ FellixChat.login(tokenFromYourServer)
 FellixChat.present(activity)
 ```
 
-Call it on the main thread, except `isFellixPush` and `showPush`. The package adds the internet permission and no other.
+Call it on the main thread, except `setPushToken`, `isFellixPush` and `showPush`. The package adds the internet permission and no other.
 
 ## What it does
 
@@ -161,7 +161,7 @@ FirebaseMessaging.getInstance().token.addOnSuccessListener { token -> FellixChat
 
 // FirebaseMessagingService
 override fun onNewToken(token: String) {
-    Handler(Looper.getMainLooper()).post { FellixChat.setPushToken(token) }
+    FellixChat.setPushToken(token)
 }
 
 // Firebase shows a push while the app is closed. While it is open, the package does.
@@ -200,7 +200,8 @@ jwt.sign({ sub: user.id, email: user.email, name: user.name }, process.env.FELLI
 
 - `ios/`, `android/`, `react-native/`: the packages. The npm package carries a copy of the first two
   (`npm run vendor`).
-- `examples/`: one app for each, with UI tests.
+- `examples/`: one app for each, with UI tests. The Android one takes real pushes with `-Pfellix.firebase=<file>`, a file
+  that holds your Firebase app's `apiKey`, `applicationId`, `projectId` and `gcmSenderId`.
 - `docs/app-bridge.md`: what the packages and the chat page say to each other.
 - `scripts/sync-strings`: takes the few native words from the widget's 17 languages.
 

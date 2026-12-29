@@ -29,7 +29,6 @@ class ChatFlowTest {
     private val box: BySelector = By.clazz("android.widget.EditText")
     /** `-e fellix.app ai.fellix.chat.rnexample` drives the React Native example instead. */
     private val other: String? = InstrumentationRegistry.getArguments().getString("fellix.app")
-    private val close: BySelector = By.text("Close chat")
 
     @get:Rule
     val test = TestName()
@@ -59,6 +58,14 @@ class ChatFlowTest {
 
     /** A message; its time stands in the same text. */
     private fun bubble(text: String): BySelector = By.clazz("android.widget.TextView").textStartsWith(text)
+
+    /** The page's own close button. A web view gives its name as text, and a newer one as a description. */
+    private fun close(seconds: Long = 10): UiObject2 {
+        val named = device.wait({ it.findObject(By.desc("Close chat")) ?: it.findObject(By.text("Close chat")) }, seconds * 1000)
+        if (named == null) keep("missing")
+        assertNotNull("the close button is not on screen", named)
+        return named
+    }
 
     private fun find(selector: BySelector, seconds: Long = 10): UiObject2 {
         val found = device.wait(Until.findObject(selector), seconds * 1000)
@@ -103,9 +110,9 @@ class ChatFlowTest {
     @Test
     fun theHelpCentreOpensAndItsCloseButtonLeaves() {
         find(button("Help centre")).click()
-        find(close, 40)
+        close(40)
         keep("help")
-        find(close).click()
+        close().click()
         find(button("Help centre"))
     }
 
@@ -115,7 +122,7 @@ class ChatFlowTest {
         val launcher = find(By.desc("Chat with us"))
         keep("launcher")
         launcher.click()
-        find(close, 40)
+        close(40)
         device.pressBack()
         find(button("Launcher")).click()
         assertTrue(device.wait(Until.gone(By.desc("Chat with us")), 3000))
@@ -131,7 +138,7 @@ class ChatFlowTest {
         find(box, 40).text = text
         find(By.text("Send")).click()
         find(bubble(text), 40)
-        find(close).click()
+        close().click()
 
         find(button("Sign out")).click()
         find(button("Chat")).click()
@@ -139,7 +146,7 @@ class ChatFlowTest {
         Thread.sleep(3000)
         assertNull(device.findObject(bubble(text)))
         keep("signed-out")
-        find(close).click()
+        close().click()
 
         find(button("Sign in")).click()
         find(button("Chat")).click()
@@ -166,7 +173,7 @@ class ChatFlowTest {
         find(By.text("A reply waits for you")).click()
         find(said, 40)
         keep("push-open")
-        find(close).click()
+        close().click()
 
         // Firebase starts the app this way when a push it showed itself is pressed. The test shares the
         // app's process, so the page is loaded already; a cold start is driven by hand.
@@ -174,7 +181,37 @@ class ChatFlowTest {
             "am start -W -f 0x10008000 -n ${instrumentation.targetContext.packageName}/.ExampleActivity --es fellix chat --es conversation_id $conversation")
         find(said, 40)
         keep("push-started")
-        find(close).click()
+        close().click()
+        find(button("Sign out")).click()
+        Thread.sleep(5000)
+    }
+
+    /**
+     * Needs `-Pfellix.firebase` and, in Fellix, its service account. `-e fellix.replies` names two replies, split by a
+     * bar, that the server sends to the older conversation: one when the phone is registered, one when the first was read.
+     */
+    @Test
+    fun aPushFromFirebaseOpensItsConversation() {
+        val replies = InstrumentationRegistry.getArguments().getString("fellix.replies").orEmpty().split("|")
+        assumeTrue("fellix.replies names no two replies", replies.size == 2)
+        find(button("Allow pushes")).click()
+        device.wait(Until.findObject(button("Allow")), 3000)?.click()
+        find(button("Sign in")).click()
+
+        for ((reply, behind) in replies.zip(listOf(false, true))) {
+            if (behind) device.pressHome()
+            device.openNotification()
+            find(By.text(reply), 60)
+            keep(if (behind) "firebase-shade-behind" else "firebase-shade-open")
+            find(By.text(reply)).click()
+            // The drawer shows the same words until it has closed.
+            find(bubble(reply).pkg(instrumentation.targetContext.packageName), 40)
+            // The page needs a moment to tell Fellix that the reply was read.
+            Thread.sleep(3000)
+            keep(if (behind) "firebase-behind" else "firebase-open")
+            close().click()
+            find(button("Sign out"))
+        }
         find(button("Sign out")).click()
         Thread.sleep(5000)
     }
@@ -203,7 +240,7 @@ class ChatFlowTest {
             Thread.sleep(3000)
         }
         fun leave() {
-            find(close).click()
+            close().click()
             find(button("Press a chat button"))
         }
 
@@ -244,7 +281,7 @@ class ChatFlowTest {
         Thread.sleep(3000)
         keep("button-cold")
         assertEquals(1, device.findObjects(said).size)
-        find(close).click()
+        close().click()
         find(button("Press a chat button"))
     }
 

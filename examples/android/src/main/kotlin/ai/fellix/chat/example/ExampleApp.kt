@@ -24,7 +24,8 @@ class ExampleApplication : Application() {
         if (BuildConfig.FELLIX_KEY.isEmpty()) return
         FellixChat.configure(this, BuildConfig.FELLIX_KEY, options)
         FellixChat.setUserJwtProvider { it.onUserJwt(BuildConfig.FELLIX_JWT.ifEmpty { null }) }
-        // An app takes it from Firebase.
+        startFirebase(this)
+        // A made-up token, to try the rest without a Firebase project.
         if (BuildConfig.FELLIX_PUSH_TOKEN.isNotEmpty()) FellixChat.setPushToken(BuildConfig.FELLIX_PUSH_TOKEN)
         // An app that asks its server for the token has it a little later than its first screen.
         if (signedIn) Handler(Looper.getMainLooper()).postDelayed({ FellixChat.login(BuildConfig.FELLIX_JWT) }, 4000)
